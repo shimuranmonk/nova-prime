@@ -65,6 +65,9 @@ const editorIcons = {
   delete: '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
   cancel: '<path d="m6 6 12 12M18 6 6 18"/>',
   save: '<path d="M5 3h12l4 4v14H3V3h2Zm2 0v6h10V3M7 21v-7h10v7"/>',
+  playlist: '<path d="M3 5h13M3 10h13M3 15h8m2 4a2 2 0 1 0 4 0V12l4-1v3m-4 5a2 2 0 0 0-4 0"/>',
+  timeline: '<path d="M3 5h18v14H3zM5 12h3l2-4 3 8 2-4h4"/>',
+  export: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',
   edit: '<path d="m14 5 5 5M4 20l4.5-1 11-11a2 2 0 0 0-4-4l-11 11L4 20Z"/>',
   reset: '<path d="M3 11a9 9 0 1 1 2.6 7.4M3 4v7h7"/>',
   sequential: '<path d="M9 5h12M9 12h12M9 19h12M3 4h1v3m-2 4h3v2H2v2h3m-3 2h3v5H2m1-3h2"/>',
@@ -100,7 +103,7 @@ function positionIcon(position) {
   return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M3 13.5h18"/><circle cx="${x}" cy="6" r="2.6" fill="currentColor"/></svg>`;
 }
 
-export function createDrillEditor({ dialog, root, service, getCalibration = async () => null, isTabletMode = () => false, onSaved }) {
+export function createDrillEditor({ dialog, root, service, getCalibration = async () => null, isTabletMode = () => false, onSaved, onExport, onDeleted }) {
   let stored = null;
   let draft = null;
   let level = 1;
@@ -114,6 +117,9 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   let bulkEditing = false;
   let copyMessage = "";
   let copyFallback = "";
+  let toast = "";
+  let toastTimer;
+  let writing = false;
   const placementProfile = () => calibration?.physicsModel && draft.robotPosition !== "middle" ? null : calibration;
   const ballPreview = (ball) => previewCalibratedBall(ball, draft.robotPosition, calibration);
 
@@ -149,7 +155,8 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
         const label = ballLabel(stepIndex, index, entry.variants.length);
         const serve = tabletMode && isServeBall(ball);
         const inactive = tabletMode && !entry.enabled;
-        return `<button type="button" data-preview-step="${escapeHtml(entry.id)}" data-preview-variant="${index}" class="${selected ? "selected" : ""}" aria-pressed="${selected}" ${inactive ? 'data-inactive' : ""} aria-label="Ball ${label}${serve ? ", serve" : ""}${inactive ? ", inactive" : ""}">${label}${serve ? "<small>S</small>" : ""}</button>`;
+        const color = tabletMode ? (serve ? " tray-serve" : entry.variants.length > 1 ? " tray-variant" : " tray-ball") : "";
+        return `<button type="button" data-preview-step="${escapeHtml(entry.id)}" data-preview-variant="${index}" class="${selected ? "selected" : ""}${color}" aria-pressed="${selected}" ${inactive ? 'data-inactive' : ""} aria-label="Ball ${label}${serve ? ", serve" : ""}${inactive ? ", inactive" : ""}">${label}${serve ? "<small>S</small>" : ""}</button>`;
       })).join("")}${tabletMode && program.steps.length < DRILL_STEP_LIMIT ? `<button class="tray-add-ball" type="button" data-editor-add-step aria-label="Add ball"><span aria-hidden="true">+</span> Ball</button>` : ""}</div>
       <button type="button" class="editor-icon-action" data-picker-scroll="1" aria-label="Scroll to later balls" title="Later balls">${editorIcon("next")}</button>
     </div>`;
@@ -265,7 +272,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
             <label>Spin change<input name="spin" type="number" min="-10" max="10" step="0.5" value="0" required></label>
             <label>BPM change<input name="bpm" type="number" min="-60" max="60" step="1" value="0" required></label>
           </div>
-          <button type="submit">Apply to all balls in Level ${level}</button>
+          <button type="submit"${tabletMode ? ' class="primary-button"' : ""}>Apply to all balls in Level ${level}</button>
         </form></section>`;
     }
     const spinMaximum = spinLimitForSpeed(ball.speed);
@@ -283,7 +290,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
         <label class="editor-range"><span>Scatter<output>${step.scatter}</output></span><input type="range" min="0" max="${scatterMaximum}" step="0.5" value="${Math.min(step.scatter, scatterMaximum)}" data-step-scatter></label>
         <div class="variant-heading">${tabletMode ? "" : `<div class="variant-tabs" role="tablist" aria-label="Ball variants">${step.variants.map((_, index) => `<button type="button" role="tab" data-editor-variant="${index}" class="${index === activeVariant ? "selected" : ""}" aria-selected="${index === activeVariant}">Ball ${ballLabel(stepIndex, index, step.variants.length)}</button>`).join("")}</div>`}
         <div class="ball-kind" role="group" aria-label="Spin type"><button type="button" data-ball-type="top" class="${ball.type === "top" ? "selected" : ""}" aria-pressed="${ball.type === "top"}">Topspin</button><button type="button" data-ball-type="back" class="${ball.type === "back" ? "selected" : ""}" aria-pressed="${ball.type === "back"}">Backspin</button></div></div>
-        <div class="parameter-grid">
+        <div class="parameter-grid${tabletMode ? " tablet-single-ball-fields" : ""}">
           ${rangeControl("Speed", "speed", ball.speed, 0, 10, 0.5)}
           ${rangeControl("Spin", "spin", ball.spin, 0, spinMaximum, 0.5, ` / ${spinMaximum}`)}
           ${tabletMode ? "" : rangeControl("Height", "height", ball.height, -50, 100, 1)}
@@ -304,28 +311,34 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       </section>`;
   }
 
-  function renderPlacementReadout(point) {
+  function renderPlacementReadout(point, label = "") {
     const side = point.xCm < -1 ? "Backhand" : point.xCm > 1 ? "Forehand" : "Middle";
     const depth = point.yCm < 46 ? "Deep" : point.yCm > 91 ? "Short" : "Half-long";
-    return `<div class="placement-readout"><strong>${depth} · ${side}</strong><span>${Math.abs(point.xCm).toFixed(0)} cm ${point.xCm < -1 ? "left" : point.xCm > 1 ? "right" : "centre"} · ${point.yCm.toFixed(0)} cm from player end</span></div>`;
+    return `<div class="placement-readout"><strong>${label ? `${label} · ` : ""}${depth} · ${side}</strong><span>${Math.abs(point.xCm).toFixed(0)} cm ${point.xCm < -1 ? "left" : point.xCm > 1 ? "right" : "centre"} · ${point.yCm.toFixed(0)} cm from ${label ? "end" : "player end"}</span></div>`;
   }
 
-  function renderPreviewOutcome(result) {
-    return `<p class="preview-outcome ${result.ok ? "ok" : "warning"}"><strong>${escapeHtml(outcomeLabel(result))}</strong>${Number.isFinite(result.netClearanceCm) ? ` · net ${result.netClearanceCm.toFixed(1)} cm` : ""}</p>`;
+  function renderPreviewOutcome(result, label = outcomeLabel(result)) {
+    return `<p class="preview-outcome ${result.ok ? "ok" : "warning"}"><strong>${escapeHtml(label)}</strong>${Number.isFinite(result.netClearanceCm) ? ` · net ${result.netClearanceCm.toFixed(1)} cm` : ""}</p>`;
   }
 
   function renderTabletReadout(ball) {
     const result = ballPreview(ball);
-    const point = tablePointFromPosition(requestedPositions.get(ball) ?? previewPosition(result));
-    return `<div class="tablet-footer-readout" role="group" aria-label="Placement and ball outcome" tabindex="0">
-      ${renderPlacementReadout(point)}
-      ${renderPreviewOutcome(result)}
+    const target = requestedPositions.get(ball);
+    const firstBounce = result.ok && Number.isFinite(result.xCm) && Number.isFinite(result.yCm);
+    const flight = result.ok
+      ? (result.secondBounce ? "2 player-side bounces" : "1 player-side bounce")
+      : outcomeLabel(result);
+    return `<div class="tablet-footer-readout" role="group" aria-label="Placement and predicted flight" tabindex="0">
+      ${target ? renderPlacementReadout(tablePointFromPosition(target), "Aim")
+        : firstBounce ? renderPlacementReadout(result, "First bounce") : ""}
+      ${renderPreviewOutcome(result, flight)}
     </div>`;
   }
 
   function renderEditorActions(valid, compact = false, readout = "") {
     return `<footer class="editor-footer">${readout}${compact ? "" : `<span${readout ? ' class="tablet-save-status"' : ""}>${dirty ? "Unsaved changes" : "No unsaved changes"}</span>`}<div>
       <button class="${compact ? "editor-icon-action" : ""}" type="button" data-editor-cancel aria-label="Cancel" title="Cancel">${editorIcon("cancel")}${compact ? "" : "Cancel"}</button>
+      ${tabletMode ? `<button type="button" data-editor-save-as ${valid ? "" : "disabled"}>Save Program As</button>` : ""}
       <button class="${compact ? "editor-icon-action " : ""}primary-button" type="button" data-editor-save aria-label="Save program" title="Save program" ${valid && dirty ? "" : "disabled"}>${editorIcon("save")}${compact ? "" : '<span data-save-label>Save program</span>'}</button>
     </div></footer>`;
   }
@@ -342,10 +355,13 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     const parameterScroll = root.querySelector(".editor-tablet-parameters")?.scrollTop ?? 0;
     root.innerHTML = `
       <div class="editor-shell ${tabletMode ? "editor-shell-tablet" : ""} ${!tabletMode && program && editorTab === "placement" ? "editor-shell-placement" : ""}">
-        <header class="editor-header"><span class="eyebrow">VDrill Editor</span><h2>${escapeHtml(draft.name)}</h2>${tabletMode ? "" : `<button class="icon-button" type="button" data-editor-close aria-label="Close visual drill editor">×</button>`}
-        <div class="editor-msync-actions" role="group" aria-label="MSYNC copy actions">
+        <header class="editor-header">${tabletMode ? `
+          <h2 class="tablet-drill-title"><button class="eyebrow" type="button" data-editor-rename aria-label="Rename drill: ${escapeHtml(draft.name)}" title="Hold to rename drill">${escapeHtml(draft.name)}</button></h2>` : `<span class="eyebrow">VDrill Editor</span><h2>${escapeHtml(draft.name)}</h2>`}
+        <button class="icon-button" type="button" data-editor-close aria-label="Close visual drill editor" title="${tabletMode && stored ? "Close · hold to delete drill" : "Close"}">${tabletMode ? editorIcon("cancel") : "×"}</button>
+        <div class="editor-msync-actions" role="group" aria-label="${tabletMode ? "Copy and export actions" : "MSYNC copy actions"}">
           <button type="button" data-msync-copy="inline" title="Copy as MSYNC Inline · current level" aria-label="Copy as MSYNC Inline" ${program ? "" : "disabled"}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M17 2l5 5-10 10-5 1 1-5z"/></svg></button>
-          <button type="button" data-msync-copy="reference" title="Copy MSYNC Reference · saved drill ID" aria-label="Copy MSYNC Reference"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+          <button type="button" data-msync-copy="reference" title="Copy MSYNC Reference · saved drill ID" aria-label="Copy MSYNC Reference" ${stored ? "" : "disabled"}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+          ${tabletMode ? `<button class="editor-icon-action" type="button" data-editor-export aria-label="Export drill" title="Export saved drill" ${stored ? "" : "disabled"}>${editorIcon("export")}</button>` : ""}
         </div></header>
         <div class="editor-navigation">${tabletMode ? "" : `<div class="editor-view-tabs" role="tablist" aria-label="Editor view">${["placement", "parameters"].map(tab => `<button type="button" role="tab" id="editor-tab-${tab}" aria-controls="editor-view-${tab}" aria-selected="${editorTab === tab}" tabindex="${editorTab === tab ? 0 : -1}" data-editor-tab="${tab}">${tab === "placement" ? "Placement" : "Parameters"}</button>`).join("")}</div>`}
           <span data-msync-copy-status role="status">${escapeHtml(copyMessage)}</span>
@@ -369,6 +385,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
             <div id="editor-view-parameters" class="editor-parameters-view" role="tabpanel" aria-labelledby="editor-tab-parameters" ${editorTab === "parameters" ? "" : "hidden"}>${renderStepList(program, step)}${renderBallControls(program, step)}</div>
           </div>
         ` : `<section class="editor-empty"><span class="editor-empty-icon">${level}</span><h3>Level ${level} has no program yet</h3><p>Start from Level ${sourceLevel}, then adjust its steps and ball parameters.</p><button class="primary-button" type="button" data-editor-create-level="${sourceLevel}">Create from Level ${sourceLevel}</button></section>`}
+        ${tabletMode ? `<div class="editor-toast" role="status" aria-atomic="true" ${toast ? "" : "hidden"}>${escapeHtml(toast)}</div>` : ""}
         <p class="dialog-result" role="alert">${validation.valid ? "" : escapeHtml(validation.issues[0]?.message ?? "Program is invalid")}</p>
         ${tabletMode || !program || editorTab === "parameters" ? renderEditorActions(validation.valid, false, tabletMode && step ? renderTabletReadout(step.variants[activeVariant]) : "") : ""}
       </div>`;
@@ -433,10 +450,195 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     render();
   }
 
+  function clearToast() {
+    clearTimeout(toastTimer);
+    toast = "";
+  }
+
+  function showToast(message) {
+    clearToast();
+    toast = message;
+    const popup = root.querySelector(".editor-toast");
+    popup.hidden = false;
+    popup.textContent = message;
+    toastTimer = setTimeout(() => {
+      toast = "";
+      const current = root.querySelector(".editor-toast");
+      if (current) { current.hidden = true; current.textContent = ""; }
+    }, 3000);
+  }
+
+  function bindHold(button, onHold, onClick) {
+    let timer;
+    let held = false;
+    let start;
+    const cancel = () => { clearTimeout(timer); start = null; };
+    const hold = () => {
+      cancel();
+      if (held || !button.isConnected || !dialog.open) return;
+      held = true;
+      onHold();
+    };
+    button.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      held = false;
+      start = [event.clientX, event.clientY];
+      timer = setTimeout(hold, 550);
+    });
+    button.addEventListener("pointermove", event => {
+      if (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 10) cancel();
+    });
+    for (const type of ["pointerup", "pointerleave", "pointercancel"]) button.addEventListener(type, cancel);
+    button.addEventListener("contextmenu", event => { event.preventDefault(); hold(); });
+    button.addEventListener("keydown", event => {
+      if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+      event.preventDefault();
+      held = false;
+      hold();
+    });
+    button.addEventListener("click", event => {
+      if (held && event.detail) { held = false; event.preventDefault(); return; }
+      onClick?.(event);
+    });
+  }
+
+  function openValueDialog(input) {
+    if (writing || dialog.querySelector(".editor-value-prompt[open]")) return;
+    const field = input.dataset.ballField;
+    const value = currentStep().variants[activeVariant][field];
+    const step = field === "bpm" || field === "repetitions" ? 1 : "any";
+    const label = input.closest("label").querySelector("span").firstChild.textContent.trim();
+    input.value = value;
+    const prompt = document.createElement("dialog");
+    prompt.className = "drill-dialog editor-name-prompt editor-value-prompt";
+    prompt.setAttribute("aria-label", `Enter ${label}`);
+    prompt.innerHTML = `<form method="dialog">
+      <h2>Enter ${escapeHtml(label)}</h2>
+      <label>${escapeHtml(label)}<input name="value" type="number" min="${input.min}" max="${input.max}" step="${step}" value="${value}" required autofocus></label>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="ok" class="primary-button">OK</button>
+      </div>
+    </form>`;
+    const numberInput = prompt.querySelector("input");
+    prompt.addEventListener("close", () => {
+      if (prompt.returnValue === "ok" && numberInput.checkValidity()) {
+        updateBall(field, numberInput.valueAsNumber);
+      }
+      prompt.remove();
+      root.querySelector(`[data-ball-field="${field}"]`)?.focus();
+    });
+    dialog.append(prompt);
+    prompt.showModal();
+    numberInput.select();
+  }
+
+  function openNameDialog(title, initialName, submitLabel, onSubmit) {
+    if (writing) return;
+    const prompt = document.createElement("dialog");
+    prompt.className = "drill-dialog editor-name-prompt";
+    prompt.setAttribute("aria-label", title);
+    prompt.innerHTML = `<form>
+      <div class="dialog-heading"><h2>${title}</h2><button class="icon-button" type="button" data-name-cancel aria-label="Close">${editorIcon("cancel")}</button></div>
+      <label>Name<input name="name" maxlength="40" required autofocus value="${escapeHtml(initialName)}"></label>
+      <p class="dialog-result" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" data-name-cancel>Cancel</button>
+        <button class="primary-button" type="submit">${submitLabel}</button>
+      </div>
+    </form>`;
+    const form = prompt.querySelector("form");
+    prompt.querySelectorAll("[data-name-cancel]").forEach(button => button.addEventListener("click", () => prompt.close()));
+    prompt.addEventListener("cancel", event => { if (writing) event.preventDefault(); });
+    prompt.addEventListener("close", () => prompt.remove());
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (writing) return;
+      const name = form.elements.name.value.trim();
+      if (!name) { form.elements.name.focus(); return; }
+      writing = true;
+      for (const button of form.querySelectorAll("button")) button.disabled = true;
+      try {
+        const afterClose = await onSubmit(name);
+        prompt.close();
+        await afterClose?.();
+      } catch (error) {
+        prompt.querySelector("[role=alert]").textContent = error.message;
+        for (const button of form.querySelectorAll("button")) button.disabled = false;
+      } finally { writing = false; }
+    });
+    dialog.append(prompt);
+    prompt.showModal();
+    form.elements.name.select();
+  }
+
+  function renameDrill() {
+    openNameDialog("Rename drill", draft.name, "Rename", name => () => {
+      if (name === draft.name) return;
+      draft.name = name;
+      markDirty();
+      render();
+      root.querySelector("[data-editor-rename]")?.focus();
+    });
+  }
+
+  function saveProgramAs() {
+    openNameDialog("Save Program As", `${draft.name.slice(0, 35)} copy`, "Save as", async name => {
+      const changes = { name, programs: draft.programs, random: draft.random, robotPosition: draft.robotPosition };
+      const saved = stored ? await service.saveEditorAs(stored.id, changes)
+        : await service.create({ ...changes, group: draft.group });
+      return async () => {
+        dirty = false;
+        dialog.close();
+        await onSaved?.(saved);
+      };
+    });
+  }
+
+  async function deleteDrill() {
+    if (!stored || writing || !globalThis.confirm(`Delete “${stored.name}”? This deletes the drill and discards any unsaved changes.`)) return;
+    writing = true;
+    try {
+      await service.delete(stored.id);
+      dirty = false;
+      dialog.close();
+      await onDeleted?.(stored.id);
+    } catch (error) {
+      root.querySelector("[role=alert]").textContent = error.message;
+    } finally { writing = false; }
+  }
+
   function requestClose() {
-    if (dirty && !globalThis.confirm("Close the visual editor without saving your changes?")) return;
-    dirty = false;
-    dialog.close();
+    if (writing) return;
+    if (!dirty) { dialog.close(); return; }
+    if (!tabletMode) {
+      if (globalThis.confirm("Close the visual editor without saving your changes?")) {
+        dirty = false;
+        dialog.close();
+      }
+      return;
+    }
+    const save = root.querySelector("[data-editor-save]");
+    const prompt = document.createElement("dialog");
+    prompt.className = "drill-dialog editor-close-prompt";
+    prompt.setAttribute("aria-label", "Unsaved drill changes");
+    prompt.innerHTML = `<form method="dialog">
+      <h2>Save changes?</h2>
+      <p>${save.disabled ? "Fix the validation issue before saving, or discard your changes." : "Choose what to do with your unsaved drill changes."}</p>
+      <div class="dialog-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="discard">Discard</button>
+        <button value="save" class="primary-button" ${save.disabled ? "disabled" : ""}>Save</button>
+      </div>
+    </form>`;
+    prompt.addEventListener("close", () => {
+      const choice = prompt.returnValue;
+      prompt.remove();
+      if (choice === "save") save.click();
+      if (choice === "discard") { dirty = false; dialog.close(); }
+    });
+    dialog.append(prompt);
+    prompt.showModal();
   }
 
   function canDeleteStep(program, step) {
@@ -478,13 +680,24 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       });
     });
     root.querySelectorAll("[data-msync-copy]").forEach((button) => button.addEventListener("click", async () => {
+      const sourceDraft = draft;
       try {
         const text = button.dataset.msyncCopy === "inline" ? createMsyncInlineBlock(draft, level) : createMsyncReference(stored);
         try {
           if (!globalThis.navigator?.clipboard?.writeText) throw new Error("Clipboard unavailable");
           await globalThis.navigator.clipboard.writeText(text);
-          copyMessage = "Copied to clipboard"; copyFallback = "";
+          if (draft !== sourceDraft || !dialog.open) return;
+          copyMessage = tabletMode ? "" : "Copied to clipboard";
+          copyFallback = "";
+          if (tabletMode) {
+            const fallback = root.querySelector("[data-msync-copy-fallback]");
+            fallback.hidden = true;
+            root.querySelector("[data-msync-copy-status]").textContent = "";
+            showToast("Copied to clipboard");
+            return;
+          }
         } catch {
+          if (draft !== sourceDraft || !dialog.open) return;
           copyFallback = text; copyMessage = "Select and copy the text below";
         }
       } catch (error) { copyMessage = error.message; copyFallback = ""; }
@@ -492,7 +705,26 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       const fallback = root.querySelector("[data-msync-copy-fallback]");
       if (copyFallback && fallback) { fallback.focus(); fallback.select(); }
     }));
-    root.querySelector("[data-editor-close]")?.addEventListener("click", requestClose);
+    root.querySelector("[data-editor-export]")?.addEventListener("click", async () => {
+      if (!stored) return;
+      const id = stored.id;
+      try {
+        await onExport?.(id);
+        if (dialog.open && stored.id === id) showToast("Saved drill exported");
+      } catch (error) {
+        root.querySelector("[role=alert]").textContent = error.message;
+      }
+    });
+    const closeButton = root.querySelector("[data-editor-close]");
+    if (tabletMode) {
+      const title = root.querySelector("[data-editor-rename]");
+      if (title) bindHold(title, renameDrill, event => { if (!event.detail) renameDrill(); });
+      if (closeButton && stored) bindHold(closeButton, deleteDrill, requestClose);
+      else closeButton?.addEventListener("click", requestClose);
+      root.querySelector("[data-editor-save-as]")?.addEventListener("click", saveProgramAs);
+    } else {
+      closeButton?.addEventListener("click", requestClose);
+    }
     root.querySelector("[data-editor-cancel]")?.addEventListener("click", requestClose);
     root.querySelectorAll("[data-editor-level]").forEach((button) => button.addEventListener("click", () => { level = Number(button.dataset.editorLevel); setActiveFromProgram(); render(); }));
     root.querySelector("[data-editor-random]")?.addEventListener("click", () => {
@@ -666,44 +898,78 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     }));
     root.querySelector("[data-variant-delete]")?.addEventListener("click", () => deleteSelection(false));
     root.querySelectorAll("[data-ball-type]").forEach((button) => button.addEventListener("click", () => { requestedPositions.delete(currentStep().variants[activeVariant]); currentStep().variants[activeVariant].type = button.dataset.ballType; markDirty(); render(); }));
-    root.querySelectorAll("[data-ball-field]").forEach((input) => input.addEventListener("change", () => {
-      updateBall(input.dataset.ballField, input.value);
-      const view = root.querySelector(`#editor-view-${editorTab}`);
-      view?.querySelector(`[data-ball-field="${input.dataset.ballField}"]`)?.focus();
-    }));
+    root.querySelectorAll("[data-ball-field]").forEach(input => {
+      const field = input.dataset.ballField;
+      if (tabletMode && field !== "height") {
+        const label = input.closest?.("label");
+        if (label) {
+          label.title = "Hold to enter a value";
+          bindHold(label, () => openValueDialog(input));
+          input.addEventListener("keydown", event => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            openValueDialog(input);
+          });
+        }
+      }
+      input.addEventListener("change", () => {
+        if (tabletMode && dialog.querySelector(".editor-value-prompt[open]")) return;
+        updateBall(field, input.value);
+        const view = root.querySelector(tabletMode ? ".editor-tablet-workspace" : `#editor-view-${editorTab}`);
+        view?.querySelector(`[data-ball-field="${field}"]`)?.focus();
+      });
+    });
     root.querySelector("[data-editor-save]")?.addEventListener("click", async () => {
+      if (writing) return;
+      writing = true;
       const button = root.querySelector("[data-editor-save]");
       button.disabled = true; button.setAttribute?.("aria-busy", "true");
       const label = button.querySelector?.("[data-save-label]");
       if (label) label.textContent = "Saving…";
       try {
-        const saved = await service.saveEditor(stored.id, { programs: draft.programs, random: draft.random, robotPosition: draft.robotPosition });
+        const changes = { programs: draft.programs, random: draft.random, robotPosition: draft.robotPosition };
+        const saved = stored
+          ? await service.saveEditor(stored.id, { ...changes, name: draft.name === stored.name ? undefined : draft.name })
+          : await service.create({ ...changes, name: draft.name, group: draft.group });
         stored = saved; draft = clone(saved); dirty = false; dialog.close(); await onSaved?.(saved);
       } catch (error) {
         button.disabled = false; button.removeAttribute?.("aria-busy");
         if (label) label.textContent = "Save program";
         root.querySelector("[role=alert]").textContent = error.message;
-      }
+      } finally { writing = false; }
     });
   }
 
+  dialog.addEventListener("close", clearToast);
   dialog.addEventListener("cancel", (event) => { event.preventDefault(); requestClose(); });
+
+  async function openDraft(programDraft, savedDrill, initialLevel) {
+    const profile = await getCalibration();
+    tabletMode = isTabletMode();
+    stored = savedDrill;
+    draft = programDraft;
+    calibration = profile;
+    level = initialLevel;
+    requestedPositions = new WeakMap();
+    bulkEditing = false;
+    copyMessage = "";
+    copyFallback = "";
+    clearToast();
+    dirty = !stored;
+    setActiveFromProgram();
+    render();
+    dialog.showModal();
+    revealSelectedBall();
+  }
 
   return Object.freeze({
     async open(id, initialLevel = 1) {
-      tabletMode = isTabletMode();
-      stored = await service.get(id);
-      if (!stored) throw new Error("Custom drill was not found");
-      draft = clone(stored);
-      calibration = await getCalibration();
-      level = initialLevel;
-      requestedPositions = new WeakMap();
-      bulkEditing = false;
-      dirty = false;
-      setActiveFromProgram();
-      render();
-      dialog.showModal();
-      revealSelectedBall();
+      const savedDrill = await service.get(id);
+      if (!savedDrill) throw new Error("Custom drill was not found");
+      await openDraft(clone(savedDrill), savedDrill, initialLevel);
+    },
+    async openNew(details) {
+      await openDraft(service.newEditorDraft(details), null, 1);
     },
   });
 }

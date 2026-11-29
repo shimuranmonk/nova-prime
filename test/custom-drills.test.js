@@ -91,6 +91,34 @@ test("visual editor saves all levels atomically and preserves drill identity", a
   assert.equal(saved.programs[2].steps[1].variants[0].type, "back");
 });
 
+test("a new editor draft is stored only when its program is saved", async () => {
+  const service = makeService();
+  const draft = service.newEditorDraft({ name: "New tablet drill", group: "C" });
+  assert.equal((await service.list("C")).length, 0);
+  draft.programs[1].steps[0].variants[0].bpm = 61;
+  const saved = await service.create(draft);
+  assert.equal(saved.name, "New tablet drill");
+  assert.equal(saved.group, "C");
+  assert.equal(saved.programs[1].steps[0].variants[0].bpm, 61);
+  assert.deepEqual(await service.list("C"), [saved]);
+});
+
+test("Save Program As copies the edited draft and leaves the original intact", async () => {
+  const service = makeService();
+  const source = await service.create({ name: "Source", group: "B" });
+  const programs = structuredClone(source.programs);
+  programs[1].steps[0].variants[0].bpm = 75;
+  const copy = await service.saveEditorAs(source.id, { name: "Source", programs, random: true, robotPosition: "right" });
+  assert.notEqual(copy.id, source.id);
+  assert.notEqual(copy.programs[1].steps[0].id, source.programs[1].steps[0].id);
+  assert.equal(copy.name, "Source 2");
+  assert.equal(copy.group, "B");
+  assert.equal(copy.random, true);
+  assert.equal(copy.robotPosition, "right");
+  assert.equal(copy.programs[1].steps[0].variants[0].bpm, 75);
+  assert.deepEqual(await service.get(source.id), source);
+});
+
 test("invalid editor saves do not mutate the stored drill", async () => {
   const service = makeService();
   const source = await service.create({ name: "Atomic editor" });

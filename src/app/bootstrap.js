@@ -106,12 +106,14 @@ const audioPlayer = new AudioPlayer();
 const msyncService = new MsyncService(store);
 const msyncSimulator = new MsyncSimulator();
 const tabletModeSwitch = document.querySelector("#tablet-mode");
+let tabletEditorTabOpen = false;
 const tabletModeKey = "nova-prime-tablet-mode";
 try { tabletModeSwitch.checked = localStorage.getItem(tabletModeKey) === "true"; }
 catch { /* The default is off when storage is unavailable. */ }
 tabletModeSwitch.addEventListener("change", () => {
   try { localStorage.setItem(tabletModeKey, String(tabletModeSwitch.checked)); }
   catch { /* The choice still applies for this visit. */ }
+  if (appReady && activeRoute === "train") void render("train");
 });
 
 const drillEditor = createDrillEditor({
@@ -120,9 +122,12 @@ const drillEditor = createDrillEditor({
   root: editorRoot,
   service: customDrillService,
   getCalibration: () => calibrationService.active(),
+  onExport: downloadCustomDrill,
+  onDeleted: finishDrillDeletion,
   onSaved: async (saved) => {
     uiState.drillId = saved.id;
     uiState.group = saved.group;
+    uiState.drillTab = "custom";
     customMessage = "Ball program saved.";
     await refreshCustomCache();
     if (["train", "calibration"].includes(activeRoute)) await render(activeRoute);
@@ -639,6 +644,150 @@ async function msyncView() {
     <section class="msync-list" aria-label="Validated MSYNC timelines">${attachments || '<div class="app-card empty-library"><strong>No validated timeline yet</strong><span>Import audio in Music, then attach its matching MSYNC v1 file here.</span></div>'}</section>`;
 }
 
+function tabletSourceAction(action, label, enabled = true) {
+  const symbols = { "create-playlist": "playlist", "import-msync": "timeline" };
+  const symbol = action.startsWith("delete") ? "delete" : symbols[action];
+  const icon = symbol ? editorIcon(symbol)
+    : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  return `<button type="button" data-tablet-source-action="${action}" title="${label}" aria-label="${label}" ${enabled ? "" : "disabled"}>${icon}</button>`;
+}
+
+function tabletTrainingSources() {
+  const item = (kind, id, name, detail, selected, disabled = false) => `<li>
+    <button type="button" data-tablet-source="${kind}" data-source-id="${escapeHtml(id)}" aria-pressed="${selected}" ${disabled ? "disabled" : ""}>
+      <strong>${escapeHtml(name)}</strong><small>${escapeHtml(detail)}</small>
+    </button>
+  </li>`;
+  const section = (id, title, entries, empty, actions) => `<section class="app-card tablet-source-list" aria-labelledby="${id}">
+    <h2 id="${id}">${title}</h2>
+    ${entries.length ? `<ul>${entries.join("")}</ul>` : `<p>${empty}</p>`}
+    <div class="tablet-source-actions" role="group" aria-label="${title} actions">${actions}</div>
+  </section>`;
+  const tracks = trackCache.map(track => item("track", track.id, track.displayName, formatDuration(track.durationMs),
+    uiState.mode === "music" && !uiState.playlistId && uiState.quickTrackIds.length === 1 && uiState.quickTrackIds[0] === track.id));
+  const playlists = playlistCache.map(playlist => item("playlist", playlist.id, playlist.name,
+    `${playlist.items.length} track${playlist.items.length === 1 ? "" : "s"}`, uiState.mode === "music" && uiState.playlistId === playlist.id, !playlist.items.length));
+  const timelines = msyncCache.flatMap(attachment => {
+    const track = trackCache.find(entry => entry.id === attachment.trackId && entry.msyncAttachmentId === attachment.id);
+    if (!track) return [];
+    const { cues, durationMs } = attachment.validationReceipt.summary;
+    return [item("msync", track.id, track.displayName, `${cues} cues · ${formatDuration(durationMs)}`,
+      uiState.mode === "msync" && uiState.msyncTrackId === track.id)];
+  });
+  return `<aside class="tablet-session-sources" aria-label="Training sources">
+    ${section("tablet-tracks-title", "Music tracks", tracks, "No tracks saved.",
+      tabletSourceAction("import-audio", "Import audio") + tabletSourceAction("delete-audio", "Delete audio", tracks.length > 0))}
+    ${section("tablet-playlists-title", "Playlists", playlists, "No playlists saved.",
+      tabletSourceAction("create-playlist", "Create playlist", tracks.length > 0) + tabletSourceAction("delete-playlist", "Delete playlist", playlists.length > 0))}
+    ${section("tablet-msync-title", "Validated MSYNC", timelines, "No validated timelines.",
+      tabletSourceAction("import-msync", "Add MSYNC timeline", tracks.length > 0) + tabletSourceAction("delete-msync", "Remove MSYNC timeline", timelines.length > 0))}
+  </aside>`;
+}
+
+function openTabletSourceAction(action) {
+  if (controller.state !== SESSION_STATES.IDLE || document.querySelector("dialog[open]")) return;
+  disarmRemote();
+  const select = (label, name, entries, selected) => `<label>${label}<select name="${name}" required>
+    ${entries.map(entry => `<option value="${escapeHtml(entry.id)}" ${entry.id === selected ? "selected" : ""}>${escapeHtml(entry.displayName ?? entry.name)}</option>`).join("")}
+  </select></label>`;
+  const audio = () => select("Audio track", "trackId", trackCache, uiState.quickTrackIds[0]);
+  const actions = {
+    "import-audio": {
+      title: "Import audio", submit: "Import", fields: () => '<label>Audio files<input name="files" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" multiple required></label>',
+      run: form => musicLibrary.importFiles(form.elements.files.files),
+    },
+    "delete-audio": {
+      title: "Delete audio", submit: "Delete", fields: audio,
+      run: (_, data) => musicLibrary.deleteTrack(data.get("trackId")),
+    },
+    "create-playlist": {
+      title: "Create playlist", submit: "Create",
+      fields: () => `<label>Playlist name<input name="name" maxlength="80" required autofocus></label>
+        <fieldset class="tablet-playlist-tracks"><legend>Available tracks</legend>
+          <div class="tablet-playlist-track-list">${trackCache.map(track => `<label>
+            <input type="checkbox" name="tracks" value="${escapeHtml(track.id)}" ${!uiState.playlistId && uiState.quickTrackIds.includes(track.id) ? "checked" : ""}>
+            <span>${escapeHtml(track.displayName)}</span>
+            <small>${formatDuration(track.durationMs)}</small>
+          </label>`).join("")}</div>
+        </fieldset>`,
+      run: async (_, data) => {
+        const playlist = await musicLibrary.createPlaylist(data.get("name"), data.getAll("tracks"));
+        uiState.mode = "music";
+        uiState.playlistId = playlist.id;
+      },
+    },
+    "delete-playlist": {
+      title: "Delete playlist", submit: "Delete", fields: () => select("Playlist", "playlistId", playlistCache, uiState.playlistId),
+      run: (_, data) => musicLibrary.deletePlaylist(data.get("playlistId")),
+    },
+    "import-msync": {
+      title: "Add MSYNC timeline", submit: "Validate",
+      fields: () => audio() + '<label>MSYNC file<input name="file" type="file" accept=".ini,.msync" required></label><p class="helper-text">A valid timeline is attached to the selected audio track.</p>',
+      run: async (form, data) => {
+        const file = form.elements.file.files[0];
+        const trackId = data.get("trackId");
+        let result = await msyncService.attach(file, trackId);
+        if (result.requiresWarningAcceptance) {
+          const warnings = result.validation.warnings.map(warning => warning.message).join("\n");
+          if (!globalThis.confirm(`MSYNC warnings:\n${warnings}\nAttach anyway?`)) throw new Error("Warnings were not accepted.");
+          result = await msyncService.attach(file, trackId, { acceptWarnings: true });
+        }
+        if (!result.attached) throw new Error(result.validation.errors.map(error => error.message).join(" "));
+        uiState.mode = "msync";
+        uiState.msyncTrackId = trackId;
+        uiState.robotLeadSeconds = result.attachment.parsed.session.robotLead;
+      },
+    },
+    "delete-msync": {
+      title: "Remove MSYNC timeline", submit: "Remove",
+      fields: () => select("Timeline", "trackId", trackCache.filter(track => msyncCache.some(attachment => attachment.id === track.msyncAttachmentId)), uiState.msyncTrackId),
+      run: (_, data) => msyncService.remove(data.get("trackId")),
+    },
+  };
+  const config = actions[action];
+  if (!config) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "drill-dialog tablet-new-drill-dialog";
+  dialog.setAttribute("aria-label", config.title);
+  dialog.innerHTML = `<form>
+    <h2>${config.title}</h2>
+    ${config.fields()}
+    <p class="dialog-result" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" data-source-cancel>Cancel</button>
+      <button type="submit" class="${action.startsWith("delete") ? "danger-button" : "primary-button"}">${config.submit}</button>
+    </div>
+  </form>`;
+  const form = dialog.querySelector("form");
+  const buttons = form.querySelectorAll("button");
+  let saving = false;
+  dialog.querySelector("[data-source-cancel]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
+  dialog.addEventListener("close", () => dialog.remove());
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (saving || controller.state !== SESSION_STATES.IDLE) return;
+    saving = true;
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      await config.run(form, new FormData(form));
+      dialog.close();
+      await render("train");
+    } catch (error) {
+      dialog.querySelector("[role=alert]").textContent = error.message;
+      buttons.forEach(button => { button.disabled = false; });
+    } finally { saving = false; }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function selectMsyncTrack(trackId) {
+  uiState.mode = "msync";
+  uiState.msyncTrackId = trackId;
+  uiState.robotLeadSeconds = selectedMsync().attachment?.parsed?.session?.robotLead ?? 1.3;
+}
+
 async function trainView() {
   // Rendering an active/finished session must not wait for library or statistics I/O.
   const current = controller.snapshot();
@@ -647,7 +796,21 @@ async function trainView() {
   await refreshMsyncCache();
   const session = controller.snapshot();
   if (session.state !== SESSION_STATES.IDLE) return `<div class="training-focus" role="region" aria-label="Training session">${sessionConsole(session)}</div>`;
-  return `<div class="training-screen">${connectionCard()}${setupCard(session)}${drillLibraryTabs()}${drillLibrary(session)}${customDrills(session)}</div>`;
+  const library = drillLibraryTabs() + drillLibrary(session) + customDrills(session);
+  if (!tabletModeSwitch.checked) return `<div class="training-screen">${connectionCard()}${setupCard(session)}${library}</div>`;
+  return `<div class="tablet-training">
+    <div class="tablet-training-tabs" role="tablist" aria-label="Training workspace">
+      <button type="button" role="tab" id="tablet-setup-tab" aria-controls="tablet-setup-panel" aria-selected="${!tabletEditorTabOpen}">Training Mode</button>
+      <button type="button" role="tab" id="tablet-editor-tab" aria-controls="editor-dialog" aria-selected="${tabletEditorTabOpen}" aria-haspopup="dialog">Visual Ball Editor</button>
+    </div>
+    <div class="tablet-session-workspace" id="tablet-setup-panel" role="tabpanel" aria-labelledby="tablet-setup-tab">
+      <div class="tablet-session-settings">
+        ${connectionCard()}${setupCard(session)}
+        <div class="tablet-session-library">${library}</div>
+      </div>
+      ${tabletTrainingSources()}
+    </div>
+  </div>`;
 }
 
 async function calibrationView() {
@@ -808,6 +971,60 @@ function downloadText(text, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+function setTabletEditorTab(open) {
+  tabletEditorTabOpen = open;
+  document.querySelector("#tablet-setup-tab")?.setAttribute("aria-selected", String(!open));
+  document.querySelector("#tablet-editor-tab")?.setAttribute("aria-selected", String(open));
+}
+
+editorDialog.addEventListener("close", () => {
+  if (!tabletEditorTabOpen) return;
+  setTabletEditorTab(false);
+  document.querySelector("#tablet-setup-tab")?.focus();
+});
+
+function openTabletNewDrill() {
+  if (controller.state !== SESSION_STATES.IDLE || document.querySelector("dialog[open]")) return;
+  disarmRemote();
+  const dialog = document.createElement("dialog");
+  dialog.className = "drill-dialog tablet-new-drill-dialog";
+  dialog.setAttribute("aria-labelledby", "tablet-new-drill-title");
+  dialog.innerHTML = `<form>
+    <h2 id="tablet-new-drill-title">New drill</h2>
+    <label>Drill title<input name="name" maxlength="40" required autofocus></label>
+    <label>My Drills group<select name="group">${CUSTOM_GROUPS.map(group => `<option value="${group}" ${uiState.group === group ? "selected" : ""}>Group ${group}</option>`).join("")}</select></label>
+    <p class="dialog-result" role="alert"></p>
+    <div class="dialog-actions"><button type="button" data-new-drill-cancel>Cancel</button><button type="submit" class="primary-button">OK</button></div>
+  </form>`;
+  const form = dialog.querySelector("form");
+  const buttons = form.querySelectorAll("button");
+  let opening = false;
+  dialog.querySelector("[data-new-drill-cancel]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("cancel", event => { if (opening) event.preventDefault(); });
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (!tabletEditorTabOpen) document.querySelector("#tablet-setup-tab")?.focus();
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (opening || controller.state !== SESSION_STATES.IDLE) return;
+    const name = form.elements.name.value.trim();
+    if (!name) { form.elements.name.focus(); return; }
+    opening = true;
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      await drillEditor.openNew({ name, group: form.elements.group.value });
+      setTabletEditorTab(true);
+      dialog.close();
+    } catch (error) {
+      dialog.querySelector("[role=alert]").textContent = error.message;
+      buttons.forEach(button => { button.disabled = false; });
+    } finally { opening = false; }
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function openDrillActions(id) {
   if (controller.state !== SESSION_STATES.IDLE) return;
   const source = resolveDrill(id);
@@ -956,6 +1173,33 @@ function bindRouteActions(route) {
       await render("train");
     });
     document.querySelectorAll("[data-level]").forEach((button) => button.addEventListener("click", () => { uiState.level = Number(button.dataset.level); void render("train"); }));
+    document.querySelectorAll("[data-tablet-source-action]:not(:disabled)").forEach(button => {
+      button.addEventListener("click", () => openTabletSourceAction(button.dataset.tabletSourceAction));
+    });
+    document.querySelectorAll("[data-tablet-source]:not(:disabled)").forEach(button => button.addEventListener("click", () => {
+      if (controller.state !== SESSION_STATES.IDLE) return;
+      const { tabletSource, sourceId } = button.dataset;
+      disarmRemote();
+      if (tabletSource === "msync") {
+        selectMsyncTrack(sourceId);
+      } else {
+        uiState.mode = "music";
+        uiState.playlistId = tabletSource === "playlist" ? sourceId : null;
+        if (tabletSource === "track") uiState.quickTrackIds = [sourceId];
+      }
+      musicMessage = "";
+      msyncMessage = "";
+      void render("train");
+    }));
+    document.querySelector("#tablet-editor-tab")?.addEventListener("click", openTabletNewDrill);
+    document.querySelector(".tablet-training-tabs")?.addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const current = event.target.id;
+      const target = event.key === "Home" ? "tablet-setup-tab" : event.key === "End" ? "tablet-editor-tab"
+        : current === "tablet-setup-tab" ? "tablet-editor-tab" : "tablet-setup-tab";
+      document.getElementById(target)?.focus();
+    });
     document.querySelectorAll("[data-drill-tab]").forEach((button, index, buttons) => {
       button.addEventListener("click", () => { uiState.drillTab = button.dataset.drillTab; void render("train"); });
       button.addEventListener("keydown", (event) => {
@@ -1165,10 +1409,7 @@ function bindRouteActions(route) {
       await render("msync");
     });
     document.querySelectorAll("[data-msync-use]").forEach((button) => button.addEventListener("click", () => {
-      uiState.mode = "msync";
-      uiState.msyncTrackId = button.dataset.msyncUse;
-      const attachment = msyncCache.find((item) => item.id === trackCache.find((track) => track.id === uiState.msyncTrackId)?.msyncAttachmentId);
-      uiState.robotLeadSeconds = attachment?.parsed?.session?.robotLead ?? 1.3;
+      selectMsyncTrack(button.dataset.msyncUse);
       location.hash = "#train";
     }));
     document.querySelectorAll("[data-msync-export]").forEach((button) => button.addEventListener("click", () => {
@@ -1567,16 +1808,26 @@ document.querySelector("#drill-duplicate").addEventListener("click", async () =>
     drillDialogResult.textContent = error.message;
   }
 });
+async function downloadCustomDrill(id) {
+  const payload = await customDrillService.export([id]);
+  const name = payload.drills[0]?.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom-drill";
+  downloadJson(payload, `nova-prime-${name}.json`);
+}
+
 document.querySelector("#drill-export-one").addEventListener("click", async () => {
   try {
-    const payload = await customDrillService.export([drillForm.elements.id.value]);
-    const name = payload.drills[0]?.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom-drill";
-    downloadJson(payload, `nova-prime-${name}.json`);
+    await downloadCustomDrill(drillForm.elements.id.value);
     drillDialogResult.textContent = "Drill exported.";
   } catch (error) {
     drillDialogResult.textContent = error.message;
   }
 });
+async function finishDrillDeletion(id) {
+  if (uiState.drillId === id) uiState.drillId = BUILTIN_DRILLS[0].id;
+  customMessage = "Custom drill deleted.";
+  await render("train");
+}
+
 async function confirmDrillDeletion(id, button, fromDialog = false) {
   const drill = customCache.find((entry) => entry.id === id);
   if (!drill || !globalThis.confirm(`Delete “${drill.name}”? This cannot be undone.`)) return;
@@ -1593,10 +1844,8 @@ async function confirmDrillDeletion(id, button, fromDialog = false) {
     return;
   }
   button.disabled = false;
-  if (uiState.drillId === id) uiState.drillId = BUILTIN_DRILLS[0].id;
-  customMessage = "Custom drill deleted.";
   if (fromDialog) drillDialog.close();
-  await render("train");
+  await finishDrillDeletion(id);
 }
 
 document.querySelector("#drill-delete").addEventListener("click", (event) => {

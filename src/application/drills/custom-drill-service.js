@@ -67,7 +67,21 @@ export class CustomDrillService {
     return drill && CUSTOM_GROUPS.includes(drill.group) ? drill : null;
   }
 
-  async create({ name = "New drill", group = "A", robotPosition = "middle" } = {}) {
+  newEditorDraft({ name, group }) {
+    assertGroup(group);
+    return {
+      schemaVersion: DRILL_SCHEMA_VERSION,
+      id: this.idFactory("drill"),
+      source: "custom",
+      name: sanitizeDrillName(name),
+      group,
+      robotPosition: "middle",
+      random: false,
+      programs: defaultPrograms(this.idFactory),
+    };
+  }
+
+  async create({ name = "New drill", group = "A", robotPosition = "middle", random = false, programs } = {}) {
     assertGroup(group);
     const groupDrills = await this.list(group);
     if (groupDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${group} already contains ${MAX_CUSTOM_DRILLS_PER_GROUP} drills`);
@@ -80,8 +94,8 @@ export class CustomDrillService {
       name: this.#uniqueName(groupDrills, name),
       group,
       robotPosition,
-      random: false,
-      programs: defaultPrograms(this.idFactory),
+      random,
+      programs: programs ? clone(programs) : defaultPrograms(this.idFactory),
       sortOrder: groupDrills.length,
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -110,11 +124,13 @@ export class CustomDrillService {
     return updated;
   }
 
-  async saveEditor(id, { programs, random, robotPosition }) {
+  async saveEditor(id, { programs, random, robotPosition, name }) {
     const drill = await this.get(id);
     if (!drill) throw new Error("Custom drill was not found");
     const updated = {
       ...drill,
+      name: name == null || name === drill.name ? drill.name
+        : this.#uniqueName((await this.list(drill.group)).filter((entry) => entry.id !== id), name),
       programs: clone(programs),
       random: Boolean(random),
       robotPosition: robotPosition ?? drill.robotPosition,
@@ -127,7 +143,16 @@ export class CustomDrillService {
   async duplicate(id, targetGroup = null) {
     const source = await this.get(id);
     if (!source) throw new Error("Custom drill was not found");
-    const group = targetGroup ?? source.group;
+    return this.#copyDrill(source, targetGroup ?? source.group, `${source.name} copy`);
+  }
+
+  async saveEditorAs(id, { name, programs, random, robotPosition }) {
+    const source = await this.get(id);
+    if (!source) throw new Error("Custom drill was not found");
+    return this.#copyDrill({ ...source, programs, random, robotPosition }, source.group, name);
+  }
+
+  async #copyDrill(source, group, name) {
     assertGroup(group);
     const groupDrills = await this.list(group);
     if (groupDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${group} already contains ${MAX_CUSTOM_DRILLS_PER_GROUP} drills`);
@@ -136,7 +161,7 @@ export class CustomDrillService {
       ...clone(source),
       id: this.idFactory("drill"),
       source: "custom",
-      name: this.#uniqueName(groupDrills, `${source.name} copy`),
+      name: this.#uniqueName(groupDrills, name),
       group,
       programs: regenerateStepIds(source.programs, this.idFactory),
       sortOrder: groupDrills.length,
