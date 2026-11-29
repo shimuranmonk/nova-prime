@@ -6,8 +6,6 @@ The project combines Nova Trainer's calibration, physics, and visual drill editi
 
 **Live application:** [shimuranmonk.github.io/nova-prime](https://shimuranmonk.github.io/nova-prime/)
 
-**Repository:** [github.com/shimuranmonk/nova-prime](https://github.com/shimuranmonk/nova-prime)
-
 In Reps and Time, Session Setup defaults to **Plus** repetition logic. Tap the icon beside **Voice** to switch to **Trainer** for fresh draws each repetition. See [custom drill behavior](docs/CUSTOM_DRILLS.md).
 
 ## Android installation
@@ -26,8 +24,6 @@ Nova Prime is an unofficial community project and is not affiliated with or endo
 
 ## License
 
-Copyright © 2026 shimuranmonk and Nova Prime contributors.
-
-Nova Prime is free software licensed under the **GNU Affero General Public License, version 3 or (at your option) any later version** (`AGPL-3.0-or-later`). You may use, study, modify, and redistribute it under those terms. Modified versions offered to users over a network must also offer their corresponding source as required by the license. See [`LICENSE`](LICENSE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Copyright © 2026 Needful Things IT Services. All rights reserved.
 
 Nova Prime is provided without warranty. The license does not grant rights to the PONGBOT or Nova trademarks, and it does not override rights in third-party material.
