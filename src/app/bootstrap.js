@@ -546,7 +546,7 @@ function drillLibrary(session) {
         <div class="library-heading-actions"><button class="small-button order-toggle ${random ? "active" : ""}" type="button" data-builtin-order aria-pressed="${random}" aria-label="Random order" title="${random ? "Random order · switch to sequential" : "Sequential order · switch to random"}" ${locked || !selected || activeSteps < 2 ? "disabled" : ""}>${editorIcon(random ? "random" : "sequential")}</button><button class="small-button library-icon-button" type="button" data-builtin-reset aria-label="Reset settings" title="Reset settings" ${locked || !(Object.keys(builtinPreferences).length || Object.keys(builtinProgramEdits).length) ? "disabled" : ""}>${editorIcon("reset")}</button></div>
       </div>
       ${builtinMessage ? `<p class="helper-text" role="status">${escapeHtml(builtinMessage)}</p>` : ""}
-      <div class="drill-grid ${uiState.category === "complex" ? "" : "drill-grid-paired"}">${drills.map((drill) => drillCard(drill, locked)).join("")}</div>
+      <div class="drill-grid ${uiState.category === "complex" ? "" : "drill-grid-paired"}"${tabletModeSwitch.checked ? ` data-tablet-list="builtin-${uiState.category}" tabindex="0" role="group" aria-label="Built-in drills"` : ""}>${drills.map((drill) => drillCard(drill, locked)).join("")}</div>
     </section>`;
 }
 
@@ -586,7 +586,7 @@ function customDrills(session) {
       </div>
       <div class="pill-row" role="group" aria-label="Custom drill group">${CUSTOM_GROUPS.map((group) => `<button type="button" data-group="${group}" class="pill ${uiState.group === group ? "selected" : ""}" aria-pressed="${uiState.group === group}" ${locked ? "disabled" : ""}>Group ${group} <small>${counts[group]}</small></button>`).join("")}</div>
       ${customMessage ? `<p class="custom-message" role="status">${escapeHtml(customMessage)}</p>` : ""}
-      <div class="custom-drill-grid">${groupDrills.map((drill, index) => customDrillCard(drill, locked, index, groupDrills.length)).join("")}</div>
+      <div class="custom-drill-grid"${tabletModeSwitch.checked && groupDrills.length ? ` data-tablet-list="custom-${uiState.group}" tabindex="0" role="group" aria-label="My drills"` : ""}>${groupDrills.map((drill, index) => customDrillCard(drill, locked, index, groupDrills.length)).join("")}</div>
       ${groupDrills.length === 0 ? `<div class="empty-library"><strong>Group ${uiState.group} is empty</strong><span>Create a drill here or import a Nova Prime drill file.</span></div>` : ""}
     </section>`;
 }
@@ -675,7 +675,7 @@ function tabletTrainingSources() {
   </li>`;
   const section = (id, title, entries, empty, actions) => `<section class="app-card tablet-source-list" aria-labelledby="${id}">
     <h2 id="${id}">${title}</h2>
-    ${entries.length ? `<ul>${entries.join("")}</ul>` : `<p>${empty}</p>`}
+    ${entries.length ? `<ul data-tablet-list="${id}" tabindex="0" aria-labelledby="${id}">${entries.join("")}</ul>` : `<p>${empty}</p>`}
     <div class="tablet-source-actions" role="group" aria-label="${title} actions">${actions}</div>
   </section>`;
   const tracks = trackCache.map(track => item("track", track.id, track.displayName, formatDuration(track.durationMs),
@@ -856,7 +856,7 @@ async function trainView() {
     </div>
     <div class="tablet-session-workspace" id="tablet-setup-panel" role="tabpanel" aria-labelledby="tablet-setup-tab">
       <div class="tablet-session-settings">
-        ${connectionCard()}${setupCard(session)}
+        <div class="tablet-session-configuration">${connectionCard()}${setupCard(session)}</div>
         <div class="tablet-session-library">${library}</div>
       </div>
       ${tabletTrainingSources()}
@@ -990,6 +990,7 @@ function roadmap() {
 const renderers = { train: trainView, calibration: calibrationView, music: musicView, msync: msyncView, statistics: statisticsView, sharing: sharingView, data: dataView, overview, capabilities: capabilityView, roadmap };
 
 let renderRevision = 0;
+const tabletListScroll = new Map();
 async function render(route) {
   const revision = ++renderRevision;
   if (activeRoute !== route) disarmRemote();
@@ -998,7 +999,15 @@ async function render(route) {
   const html = await renderers[route]();
   if (revision !== renderRevision || activeRoute !== route) return;
   const updatedSession = route === "train" && updateSessionScreen(view, html);
-  if (!updatedSession) view.innerHTML = html;
+  if (!updatedSession) {
+    for (const list of view.querySelectorAll("[data-tablet-list]")) {
+      if (list.clientHeight) tabletListScroll.set(list.dataset.tabletList, list.scrollTop);
+    }
+    view.innerHTML = html;
+    for (const list of view.querySelectorAll("[data-tablet-list]")) {
+      list.scrollTop = tabletListScroll.get(list.dataset.tabletList) ?? 0;
+    }
+  }
   document.title = `Nova Prime · ${route[0].toUpperCase()}${route.slice(1)}`;
   if (!updatedSession) bindRouteActions(route);
   closeMenu();

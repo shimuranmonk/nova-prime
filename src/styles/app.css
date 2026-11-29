@@ -1593,9 +1593,9 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
     grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
     grid-template-rows: minmax(0, 1fr);
   }
-  .tablet-session-settings { overflow: auto; }
+
   .tablet-session-library { display: flex; flex-direction: column; }
-  .tablet-session-library > .library-card:not([hidden]) { flex: 1; overflow: auto; }
+  .tablet-session-library > .library-card:not([hidden]) { flex: 1; min-height: 0; }
 }
 
 .tablet-training > .tablet-training-tabs {
@@ -1710,3 +1710,57 @@ dialog input::file-selector-button { padding: 5px 9px; }
 .themed-prompt { width: min(440px, calc(100vw - 24px)); }
 .themed-prompt h2, .themed-prompt-message { margin: 0; }
 .themed-prompt-message { white-space: pre-line; overflow-wrap: anywhere; }
+
+.tablet-training {
+  --tablet-row-height: 44px;
+  --tablet-row-gap: 6px;
+}
+.tablet-session-workspace { min-height: 0; }
+.tablet-training [data-tablet-list] {
+  grid-auto-rows: var(--tablet-row-height);
+  gap: var(--tablet-row-gap);
+  max-height: calc(3 * var(--tablet-row-height) + 2 * var(--tablet-row-gap));
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.tablet-session-library :is(.drill-grid, .custom-drill-grid) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tablet-session-library .drill-grid .drill-tile {
+  min-width: 0;
+  height: 100%;
+  padding: 4px 11px;
+}
+.tablet-session-library .drill-tile > span { min-width: 0; }
+.tablet-session-library .drill-tile strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tablet-session-library .drill-tile .random-tag { margin-top: 0 !important; padding-block: 0; }
+.tablet-session-library .custom-drill-select { padding: 5px 10px; }
+.tablet-session-library .custom-drill-actions button { min-width: clamp(26px, 3vw, 40px); }
+.tablet-source-list li { min-width: 0; }
+.tablet-source-list [data-tablet-source] { height: var(--tablet-row-height); }
+.tablet-source-list [data-tablet-source] strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 580px) {
+  .tablet-session-library .custom-drill-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 540px) {
+  .app-shell:has(.tablet-training) { overflow: hidden; }
+  .app-shell:has(.tablet-training) > .app-footer { flex-shrink: 0; }
+  .tablet-session-settings { display: flex; flex-direction: column; }
+  .tablet-session-configuration { min-height: 0; max-height: 52%; overflow-y: auto; overscroll-behavior-y: contain; }
+  .tablet-session-configuration .setup-card { padding-block: 10px; }
+  .tablet-session-configuration .control-group { margin-block: 8px; }
+  .tablet-session-configuration .session-form { margin-top: 8px; }
+  .tablet-session-library > .library-card { padding-block: 10px; }
+  .tablet-session-library .custom-toolbar { margin-top: 4px; }
+  .tablet-session-library { flex: 1; }
+  .tablet-session-library > .library-card:not([hidden]) { display: flex; flex-direction: column; }
+  .tablet-session-library > .library-card > :not([data-tablet-list]) { flex-shrink: 0; }
+}
+
+.tablet-source-list { padding-block: 12px; }
+
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 700px) {
+  .tablet-session-configuration { max-height: none; }
+  .tablet-session-library { flex: none; }
+}

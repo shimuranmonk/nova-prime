@@ -2,9 +2,9 @@
 
 ## Current Android candidate · 2026-11-30
 
-**Live training beta. Physical verification remains open.** Version `0.19.4-mission-1-tablet.16` passed local automated, browser, build, and ZIP checks. See the [handover](HANDOVER.md#tablet-mode-beta-handover--2026-11-30) for source and package identity. The Galaxy Tab A check used a 1280 × 800 emulated browser viewport. No live robot was used for this candidate.
+**Live training beta. Physical verification remains open.** Version `0.19.4-mission-1-tablet.17` passed local automated, browser, build, and ZIP checks. See the [handover](HANDOVER.md#tablet-mode-beta-handover--2026-11-30) for source and package identity. The Galaxy Tab A check used a 1280 × 800 emulated browser viewport. No live robot was used for this candidate.
 
-Pending on device are the tablet touch workflow, keyboard-style remote check, adaptive Calibration, and physical MSYNC controls and timing. Historical device results below apply to the builds named in their entries.
+Pending on device are the tablet touch workflow, including independent swipes in each three-row Training Mode list, keyboard-style remote check, adaptive Calibration, and physical MSYNC controls and timing. Historical device results below apply to the builds named in their entries.
 
 ## Android status before adaptive Calibration
 

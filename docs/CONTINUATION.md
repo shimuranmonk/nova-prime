@@ -2,10 +2,10 @@
 
 ## Current checkpoint · 2026-11-30 · Tablet Mode beta
 
-- **Candidate** `0.19.4-mission-1-tablet.16`. This checkpoint records the tested local code at `794b965` and the GitHub main baseline `5520e56`. Match the checked-out version to this entry before using its results.
-- **Implemented** Tablet Mode Training Mode dashboard, Visual Ball Editor, built-in drill editing and restore, playlist editing, and app dialogs that follow Appearance. See the [handover](HANDOVER.md#tablet-mode-beta-handover--2026-11-30) and [editor guide](INTERACTIVE_EDITOR.md#tablet-mode).
-- **Verified locally** 241 automated tests, browser checks for the tablet workflows and dialog themes, and the 73-file Android ZIP. Browser checks are software evidence.
-- **First action** Install the .16 ZIP on the Galaxy Tab A at the existing local origin. Confirm touch editing, saving a built-in drill and restoring it, editing a playlist through empty and back, and reviewing a confirmation in Dark and Court. Record device and build in the [verification run sheet](PHYSICAL_TEST_RUN.md). Physical Calibration, MSYNC, and robot checks remain open.
+- **Candidate** `0.19.4-mission-1-tablet.17`. The tested source checkpoint is `7dcb2f9`; the reviewed GitHub main baseline is `d6c963d` (.16).
+- **Implemented** Training Mode keeps Built-in Drills, My Drills, Music Tracks, Playlists, and Validated MSYNC to three visible rows each. Overflow scrolls inside each list with its heading and controls visible. The existing tablet editor, local built-in edits and playlist management are described in the [handover](HANDOVER.md#tablet-mode-beta-handover--2026-11-30) and [editor guide](INTERACTIVE_EDITOR.md#tablet-mode).
+- **Verified locally** 241 tests, the 73-file Android ZIP, and browser checks with populated lists at 1280 × 800. The 960 × 600 layout also kept the page fixed while the panels adapted to the shorter screen.
+- **First action** Install the .17 ZIP on the Galaxy Tab A at the existing local origin. Populate each list beyond three rows and confirm that swiping only moves the list, while the other panel headers and actions stay visible. Record the device and build in the [verification run sheet](PHYSICAL_TEST_RUN.md). Physical Calibration, MSYNC, and robot checks remain open.
 
 ## Earlier checkpoints
 
