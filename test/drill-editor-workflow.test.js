@@ -65,9 +65,11 @@ test("placement and parameter controls edit and save the same variant", async ()
   const serveToggle = control("[data-placement-serve]");
   const orderToggle = control("[data-editor-random]");
   let saved;
+  let tabletMode = false;
   const editor = createDrillEditor({
     dialog: { addEventListener() {}, showModal() {}, close() {} },
     root,
+    isTabletMode: () => tabletMode,
     service: {
       get: async () => drill,
       saveEditor: async (_, draft) => { saved = draft; return draft; },
@@ -114,4 +116,36 @@ test("placement and parameter controls edit and save the same variant", async ()
   remove.fire("click");
   await save.fire("click");
   assert.deepEqual(saved.programs[1].steps, [first]);
+
+  tabletMode = true;
+  await editor.open(drill.id);
+  assert.match(root.innerHTML, /editor-tablet-workspace/);
+  assert.match(root.innerHTML, /<footer[^>]*><div class="tablet-footer-readout"[\s\S]*class="placement-readout"[\s\S]*class="preview-outcome[\s\S]*data-editor-cancel[\s\S]*data-editor-save/);
+  assert.equal(root.innerHTML.split('class="preview-outcome').length - 1, 1);
+  assert.doesNotMatch(root.innerHTML, /data-editor-tab=|data-editor-variant=|data-placement-serve/);
+  for (const selector of [
+    "data-placement-picker", "data-editor-add-step", "data-variant-duplicate",
+    "data-step-enabled", "data-ball-serve", 'data-ball-field="height"', "data-editor-save",
+  ]) {
+    assert.equal(root.innerHTML.split(selector).length - 1, 1, selector);
+  }
+  marker.fire("click");
+  assert.match(root.innerHTML, /aria-pressed="true"\s+aria-label="Ball 2b"/);
+  assert.match(root.innerHTML, /data-placement-picker[\s\S]*aria-label="Ball 2b"[^>]*>2b<\/button><button[^>]*data-editor-add-step/);
+  assert.match(root.innerHTML, /tablet-robot-tools[\s\S]*data-robot-position="left"[\s\S]*data-placement-table/);
+  assert.match(root.innerHTML, /tablet-tray-actions[\s\S]*data-variant-duplicate[\s\S]*data-editor-random/);
+  table.fire("pointerdown", { button: 0, pointerId: 2, clientX: 80, clientY: 75, target: { closest: () => marker } });
+  table.fire("pointermove", { pointerId: 2, clientX: 85, clientY: 75 });
+  table.fire("pointerup", { pointerId: 2, clientX: 85, clientY: 75 });
+  assert.match(root.innerHTML, /style="left:85%;top:75%"[^>]*aria-pressed="true" aria-label="Ball 2b:/);
+  assert.match(root.innerHTML, /data-placement-line/);
+  assert.match(root.innerHTML, /transform="translate\(0 100\) rotate\(-90\)"/);
+  bpm.fire("change");
+  await save.fire("click");
+  assert.deepEqual(saved.programs[1].steps[1].variants[0], second.variants[0]);
+  assert.equal(saved.programs[1].steps[1].variants[1].bpm, 80);
+  assert.notEqual(saved.programs[1].steps[1].variants[1].drop, second.variants[1].drop);
+  tabletMode = false;
+  await editor.open(drill.id);
+  assert.match(root.innerHTML, /data-editor-tab="placement"/);
 });

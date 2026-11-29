@@ -1,5 +1,11 @@
 # Nova Prime project handover
 
+## Mission 1 tablet editor
+
+Version `0.19.4-mission-1-tablet.6` brings the tablet editor to the current Trainer-parity baseline. The menu preference defaults to off and persists per browser. The landscape workspace shares the same editor draft, selection and save path as the default layout. The tablet layout prioritizes the full horizontal table and uses larger tray, robot-position, and parameter touch targets at the 1280 × 800 reference viewport. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode).
+
+The 1280 × 800 check is browser emulation. Physical Android touch and Bluetooth testing remain pending. This increment preserves the Plus/Trainer execution selection and MSYNC logic. Calibration remains separate. The locally verified Android bundle is `nova-prime-0.19.4-mission-1-tablet.6-release.zip`.
+
 ## Trainer parity branch · 2026-11-28
 
 Branch `fix/trainer-repetition-parity` starts from main at `2ac9ad8`. It reuses the selection rules verified against the supplied Trainer reference below. The Reps and Time toggle beside Voice defaults to Plus. Selecting Trainer enables per-repetition draws for order, variants, and Scatter. Deterministic drills retain batching and Serve-only positions stay fixed. The shared executor, MSYNC coordinator and format, storage schema, robot flags, and physical release gate retain their existing behavior. See [custom drills](CUSTOM_DRILLS.md) and [robot verification](ROBOT.md).

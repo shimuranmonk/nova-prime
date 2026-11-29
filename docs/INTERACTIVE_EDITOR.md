@@ -1,6 +1,12 @@
 # Interactive Ball Placement Editor
 
-## Current layout and controls
+## Tablet Mode
+
+Open the hamburger menu and turn on **Tablet Mode**. The switch defaults to off and remembers your choice in this browser. The editor uses a single workspace with the horizontal table and Height slider on the left and a narrower parameters panel on the right. The robot is on the table’s left end and the player is on its right end. The landscape layout is tuned for the Galaxy Tab A 1280 × 800 browser viewport and adapts to available space. Smaller screens can scroll the parameters. This layout choice applies to the visual editor.
+
+The shared drill tray selects a ball or variant. **+ Ball** follows the last entry and appends a step. The **Add variant** and **Sequential/Random** icons sit at the right end of the tray. The three robot positions sit in the Placement heading, aligned with the table’s right edge. **This Ball** and **All Balls** share the same program and draft as the table. The footer groups landing location and predicted outcome on one line, with **Cancel** and **Save program** on the right.
+
+## Default layout and controls
 
 Placement and Parameters share the selected numbered ball and the same unsaved drill draft. Swipe the Placement picker or use its arrows. Drag a numbered marker to edit that ball's Speed and Drop. The player-half ruler uses 10 cm ticks and 30 cm labels. The Serve icon above Height toggles the selected variant, and the robot-side bounce dot appears only for a selected serve with a predicted first bounce. Placement shows the ball's description and location by the compact Save and Cancel icons.
 
@@ -22,7 +28,7 @@ Version `0.11.0-active-serve.0` adds the verified Active and Serve controls. Act
 
 The editor uses a bold yellow dashed direction line and dashed X/Y projections with highlighted coordinate values. Guides follow the target during dragging. Buttons and landing markers have at least 44 × 44 CSS-pixel touch areas, with larger slider interaction areas and spaced controls. Phone and low-height landscape layouts scroll rather than compressing the table; desktop and tablet landscape retain side-by-side panels when space permits. These presentation changes do not change placement fitting or enable robot control.
 
-Test, Add variant, and Delete are compact icon buttons beside Active and Serve, with help titles and accessible labels. This action row stays at the bottom of the scrollable Ball Parameters panel. Test stays disabled until physical verification passes, and Delete stays disabled for the only variant.
+In the default layout, Test, Add variant, and Delete are compact icon buttons beside Active and Serve. Tablet Mode places Add variant in the drill tray. The icon buttons have help titles and accessible labels. This action row stays at the bottom of the scrollable Ball Parameters panel. Test stays disabled until physical verification passes, and Delete stays disabled for the only variant.
 
 - Tap an empty point on the player half to reposition the selected ball.
 - Drag the selected marker for continuous visual targeting; fitting occurs when the pointer is released.

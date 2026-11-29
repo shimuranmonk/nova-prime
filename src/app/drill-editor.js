@@ -78,11 +78,11 @@ export function editorIcon(name) {
   return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${editorIcons[name]}</svg>`;
 }
 
-function rulerTicks(minimum, maximum, axis) {
+function rulerTicks(minimum, maximum, axis, across = false) {
   const ticks = [];
   for (let cm = Math.ceil(minimum / 10) * 10; cm <= maximum; cm += 10) {
     const major = cm % 30 === 0;
-    const position = axis === "left"
+    const position = across
       ? (cm / TABLE_DIMENSIONS.widthCm + .5) * 100
       : cm / TABLE_DIMENSIONS.lengthCm * 100;
     ticks.push(`<span class="ruler-tick${major ? " major" : ""}" style="${axis}:${position}%">${major ? `<small>${cm}</small>` : ""}</span>`);
@@ -90,15 +90,17 @@ function rulerTicks(minimum, maximum, axis) {
   return ticks.join("");
 }
 
-const horizontalTicks = rulerTicks(-TABLE_DIMENSIONS.widthCm / 2, TABLE_DIMENSIONS.widthCm / 2, "left");
+const horizontalTicks = rulerTicks(-TABLE_DIMENSIONS.widthCm / 2, TABLE_DIMENSIONS.widthCm / 2, "left", true);
 const verticalTicks = rulerTicks(0, TABLE_DIMENSIONS.lengthCm / 2, "bottom");
+const landscapeWidthTicks = rulerTicks(-TABLE_DIMENSIONS.widthCm / 2, TABLE_DIMENSIONS.widthCm / 2, "bottom", true);
+const landscapeDepthTicks = rulerTicks(0, TABLE_DIMENSIONS.lengthCm / 2, "right");
 
 function positionIcon(position) {
   const x = { left: 5, middle: 12, right: 19 }[position];
   return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M3 13.5h18"/><circle cx="${x}" cy="6" r="2.6" fill="currentColor"/></svg>`;
 }
 
-export function createDrillEditor({ dialog, root, service, getCalibration = async () => null, onSaved }) {
+export function createDrillEditor({ dialog, root, service, getCalibration = async () => null, isTabletMode = () => false, onSaved }) {
   let stored = null;
   let draft = null;
   let level = 1;
@@ -106,6 +108,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   let activeVariant = 0;
   let dirty = false;
   let editorTab = "placement";
+  let tabletMode = false;
   let calibration = null;
   let requestedPositions = new WeakMap();
   let bulkEditing = false;
@@ -141,12 +144,37 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     return `<div class="placement-picker">
       <button type="button" class="editor-icon-action" data-picker-scroll="-1" aria-label="Scroll to earlier balls" title="Earlier balls">${editorIcon("previous")}</button>
       <div class="variant-tabs placement-ball-selector" role="group" aria-label="Select ball" data-placement-picker>${program.steps.flatMap((entry, stepIndex) =>
-      entry.variants.map((_, index) => {
+      entry.variants.map((ball, index) => {
         const selected = entry.id === step.id && index === variant;
-        return `<button type="button" data-preview-step="${escapeHtml(entry.id)}" data-preview-variant="${index}" class="${selected ? "selected" : ""}" aria-pressed="${selected}" aria-label="Ball ${ballLabel(stepIndex, index, entry.variants.length)}">${ballLabel(stepIndex, index, entry.variants.length)}</button>`;
-      })).join("")}</div>
+        const label = ballLabel(stepIndex, index, entry.variants.length);
+        const serve = tabletMode && isServeBall(ball);
+        const inactive = tabletMode && !entry.enabled;
+        return `<button type="button" data-preview-step="${escapeHtml(entry.id)}" data-preview-variant="${index}" class="${selected ? "selected" : ""}" aria-pressed="${selected}" ${inactive ? 'data-inactive' : ""} aria-label="Ball ${label}${serve ? ", serve" : ""}${inactive ? ", inactive" : ""}">${label}${serve ? "<small>S</small>" : ""}</button>`;
+      })).join("")}${tabletMode && program.steps.length < DRILL_STEP_LIMIT ? `<button class="tray-add-ball" type="button" data-editor-add-step aria-label="Add ball"><span aria-hidden="true">+</span> Ball</button>` : ""}</div>
       <button type="button" class="editor-icon-action" data-picker-scroll="1" aria-label="Scroll to later balls" title="Later balls">${editorIcon("next")}</button>
     </div>`;
+  }
+
+  const toDisplay = ({ x, y }) => tabletMode ? { x: y, y: 100 - x } : { x, y };
+  const fromDisplay = ({ x, y }) => tabletMode ? { x: 100 - y, y: x } : { x, y };
+
+  function renderRobotPositions() {
+    return `<div class="placement-tool-group robot-position-tools ${tabletMode ? "tablet-robot-tools" : ""}" role="group" aria-label="Robot position">
+          ${["left", "middle", "right"].map((position) => `<button type="button" class="editor-icon-action" data-robot-position="${position}" aria-pressed="${draft.robotPosition === position}" aria-label="Robot position: ${position}" title="Robot position: ${position}">${positionIcon(position)}</button>`).join("")}
+        </div>
+    `;
+  }
+
+  function renderPlacementTools(program, selectedStep) {
+    const canDelete = selectedStep.variants.length > 1 || canDeleteStep(program, selectedStep);
+    return `<div class="placement-tools">
+        <div class="placement-tool-group" role="group" aria-label="Ball actions">
+          <button class="editor-icon-action" type="button" data-editor-add-step aria-label="Add ball" title="Add ball" ${program.steps.length >= DRILL_STEP_LIMIT ? "disabled" : ""}>${editorIcon("ball")}</button>
+          <button class="editor-icon-action" type="button" data-variant-duplicate aria-label="Add variant" title="Add variant">${editorIcon("variant")}</button>
+          <button class="editor-icon-action danger-button" type="button" data-placement-delete aria-label="Delete selected ball" title="Delete selected ball" ${canDelete ? "" : "disabled"}>${editorIcon("delete")}</button>
+        </div>
+        ${renderRobotPositions()}
+      </div>`;
   }
 
   function renderTable(program, selectedStep, selectedVariant, valid) {
@@ -158,65 +186,62 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
         const result = ballPreview(ball);
         const position = previewPosition(result);
         const selected = step.id === selectedStep?.id && variantIndex === selectedVariant;
-        const markerPosition = requestedPositions.get(ball) ?? position;
+        const markerPosition = toDisplay(requestedPositions.get(ball) ?? position);
         const label = ballLabel(stepIndex, variantIndex, step.variants.length);
         if (selected) {
-          selectedPosition = markerPosition;
-          selectedServePosition = isServeBall(ball) && result.serveBounce ? previewPosition({ ok: true, ...result.serveBounce }) : null;
+          selectedPosition = requestedPositions.get(ball) ?? position;
+          selectedServePosition = isServeBall(ball) && result.serveBounce ? toDisplay(previewPosition({ ok: true, ...result.serveBounce })) : null;
         }
         markers.push(`<button type="button" class="preview-marker ${ball.type === "back" ? "back" : "top"} ${isServeBall(ball) ? "serve" : ""} ${step.enabled ? "" : "disabled"} ${selected ? "selected" : ""} ${result.ok ? "" : "warning"}" style="left:${markerPosition.x}%;top:${markerPosition.y}%" data-preview-step="${escapeHtml(step.id)}" data-preview-variant="${variantIndex}" aria-pressed="${selected}" aria-label="Ball ${label}: ${escapeHtml(outcomeLabel(result))}">${label}${isServeBall(ball) ? "S" : ""}</button>`);
       }
     }
-    const canDelete = selectedStep.variants.length > 1 || canDeleteStep(program, selectedStep);
     const serve = isServeBall(selectedStep.variants[selectedVariant]);
     const requested = selectedPosition;
+    const display = toDisplay(requested);
     const point = tablePointFromPosition(requested);
-    const side = point.xCm < -1 ? "Backhand" : point.xCm > 1 ? "Forehand" : "Middle";
-    const depth = point.yCm < 46 ? "Deep" : point.yCm > 91 ? "Short" : "Half-long";
+    const heading = `<h3 class="eyebrow placement-heading" id="preview-title">${placementProfile() ? "Calibrated Placement" : "Estimated Placement"}${tabletMode ? "" : " – Aim on the table"}</h3>`;
     return `
       <section class="preview-panel" aria-labelledby="preview-title">
-        <h3 class="eyebrow placement-heading" id="preview-title">${placementProfile() ? "Calibrated Placement" : "Estimated Placement"} – Aim on the table</h3>
+        ${tabletMode ? '<div class="editor-tablet-stage">' : heading}
         <div class="table-stage">
-          <div class="placement-tools">
-            <div class="placement-tool-group" role="group" aria-label="Ball actions">
-              <button class="editor-icon-action" type="button" data-editor-add-step aria-label="Add ball" title="Add ball" ${program.steps.length >= DRILL_STEP_LIMIT ? "disabled" : ""}>${editorIcon("ball")}</button>
-              <button class="editor-icon-action" type="button" data-variant-duplicate aria-label="Add variant" title="Add variant">${editorIcon("variant")}</button>
-              <button class="editor-icon-action danger-button" type="button" data-placement-delete aria-label="Delete selected ball" title="Delete selected ball" ${canDelete ? "" : "disabled"}>${editorIcon("delete")}</button>
-            </div>
-            <div class="placement-tool-group robot-position-tools" role="group" aria-label="Robot position">
-              ${["left", "middle", "right"].map((position) => `<button type="button" class="editor-icon-action" data-robot-position="${position}" aria-pressed="${draft.robotPosition === position}" aria-label="Robot position: ${position}" title="Robot position: ${position}">${positionIcon(position)}</button>`).join("")}
-            </div>
-          </div>
-          <div class="table-ruler-y" aria-hidden="true">${verticalTicks}<strong class="placement-coordinate-value coordinate-y" style="top:${requested.y}%">${point.yCm.toFixed(0)}</strong></div>
+          ${tabletMode ? `<div class="tablet-placement-heading">${heading}${renderRobotPositions()}</div>` : renderPlacementTools(program, selectedStep)}
+          <div class="table-ruler-y" aria-hidden="true">${tabletMode ? landscapeWidthTicks : verticalTicks}<strong class="placement-coordinate-value coordinate-y" style="top:${display.y}%">${(tabletMode ? point.xCm : point.yCm).toFixed(0)}</strong></div>
           <div class="table-preview" data-placement-table role="group" aria-label="Interactive table. Drag a ball or tap the player half to choose a landing target.">
             <span class="table-landing-zone"><small>Tap or drag here</small></span><span class="table-net"></span><span class="table-label player">Player</span><span class="table-label robot">Robot</span>
             <svg class="placement-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <line class="placement-direction" x1="50" y1="3" x2="${requested.x}" y2="${requested.y}" data-placement-line></line>
-              <line class="placement-coordinate" x1="0" y1="${requested.y}" x2="${requested.x}" y2="${requested.y}"></line>
-              <line class="placement-coordinate" x1="${requested.x}" y1="${requested.y}" x2="${requested.x}" y2="100"></line>
+              <g${tabletMode ? ' transform="translate(0 100) rotate(-90)"' : ""}>
+                <line class="placement-direction" x1="50" y1="3" x2="${requested.x}" y2="${requested.y}" data-placement-line></line>
+                <line class="placement-coordinate" x1="0" y1="${requested.y}" x2="${requested.x}" y2="${requested.y}"></line>
+                <line class="placement-coordinate" x1="${requested.x}" y1="${requested.y}" x2="${requested.x}" y2="100"></line>
+              </g>
             </svg>
-            <span class="placement-target ${requestedPositions.has(selectedStep.variants[selectedVariant]) ? "requested" : ""}" style="left:${requested.x}%;top:${requested.y}%" data-placement-target aria-hidden="true"></span>
+            <span class="placement-target ${requestedPositions.has(selectedStep.variants[selectedVariant]) ? "requested" : ""}" style="left:${display.x}%;top:${display.y}%" data-placement-target aria-hidden="true"></span>
             ${selectedServePosition ? `<span class="serve-bounce" style="left:${selectedServePosition.x}%;top:${selectedServePosition.y}%" aria-label="Estimated first serve bounce"></span>` : ""}
             ${markers.join("")}
           </div>
-          <div class="table-ruler-x" aria-hidden="true">${horizontalTicks}<strong class="placement-coordinate-value coordinate-x" style="left:${requested.x}%">${point.xCm.toFixed(0)}</strong></div>
+          <div class="table-ruler-x" aria-hidden="true">${tabletMode ? landscapeDepthTicks : horizontalTicks}<strong class="placement-coordinate-value coordinate-x" style="left:${display.x}%">${(tabletMode ? point.yCm : point.xCm).toFixed(0)}</strong></div>
           <div class="placement-height-tools">
-            <button class="editor-icon-action serve-toggle" type="button" data-placement-serve aria-pressed="${serve}" aria-label="Serve ball" title="${serve ? "Switch to normal ball" : "Switch to serve ball"}">${editorIcon("serve")}</button>
+            ${tabletMode ? "" : `<button class="editor-icon-action serve-toggle" type="button" data-placement-serve aria-pressed="${serve}" aria-label="Serve ball" title="${serve ? "Switch to normal ball" : "Switch to serve ball"}">${editorIcon("serve")}</button>`}
             <label class="height-adjuster"><span>Height</span><input type="range" min="-50" max="100" step="1" value="${selectedStep.variants[selectedVariant].height}" data-ball-field="height"><output>${selectedStep.variants[selectedVariant].height}</output></label>
           </div>
         </div>
-        <div class="placement-bottom">
-          <div class="placement-readout"><strong>${depth} · ${side}</strong><span>${Math.abs(point.xCm).toFixed(0)} cm ${point.xCm < -1 ? "left" : point.xCm > 1 ? "right" : "centre"} · ${point.yCm.toFixed(0)} cm from player end</span></div>
+        ${tabletMode ? "</div>" : ""}
+        ${tabletMode ? "" : `<div class="placement-bottom">
+          ${renderPlacementReadout(point)}
           ${editorTab === "placement" ? renderEditorActions(valid, true) : ""}
-        </div>
+        </div>`}
 
       </section>`;
+  }
+
+  function renderOrderToggle() {
+    return `<button class="editor-icon-action order-toggle" type="button" data-editor-random aria-pressed="${draft.random}" aria-label="Random order" title="${draft.random ? "Random order · switch to sequential" : "Sequential order · switch to random"}">${editorIcon(draft.random ? "random" : "sequential")}</button>`;
   }
 
   function renderStepList(program, selectedStep) {
     return `
       <section class="step-panel" aria-labelledby="steps-title">
-        <div class="editor-section-heading program-heading"><h3 class="eyebrow" id="steps-title">Program Order – Steps</h3><div class="program-options"><button class="editor-icon-action" type="button" data-editor-add-step aria-label="Add step" title="Add step" ${program.steps.length >= DRILL_STEP_LIMIT ? "disabled" : ""}>${editorIcon("ball")}</button><button class="editor-icon-action order-toggle" type="button" data-editor-random aria-pressed="${draft.random}" aria-label="Random order" title="${draft.random ? "Random order · switch to sequential" : "Sequential order · switch to random"}">${editorIcon(draft.random ? "random" : "sequential")}</button></div></div>
+        <div class="editor-section-heading program-heading"><h3 class="eyebrow" id="steps-title">Program Order – Steps</h3><div class="program-options"><button class="editor-icon-action" type="button" data-editor-add-step aria-label="Add step" title="Add step" ${program.steps.length >= DRILL_STEP_LIMIT ? "disabled" : ""}>${editorIcon("ball")}</button>${renderOrderToggle()}</div></div>
         <div class="step-list" tabindex="0" role="group" aria-label="Balls in program order">${program.steps.map((step, index) => {
           const ball = step.variants[0];
           const serve = step.variants.every(isServeBall);
@@ -229,7 +254,6 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     const stepIndex = program.steps.findIndex((entry) => entry.id === step.id);
     activeVariant = Math.min(activeVariant, step.variants.length - 1);
     const ball = step.variants[activeVariant];
-    const result = ballPreview(ball);
     const scatterMaximum = Math.min(...step.variants.map((entry) => 10 - Math.abs(entry.drop)));
     const scope = `<div class="parameter-scope-tabs" role="group" aria-label="Parameter editing scope"><button type="button" data-edit-scope="one" aria-pressed="${!bulkEditing}" class="${bulkEditing ? "" : "selected"}">This Ball</button><button type="button" data-edit-scope="all" aria-pressed="${bulkEditing}" class="${bulkEditing ? "selected" : ""}">All Balls</button></div>`;
     const scopeRow = `<div class="parameter-scope-row">${scope}<div class="level-selector editor-levels" role="group" aria-label="Program level">${[1, 2, 3].map((entry) => `<button type="button" data-editor-level="${entry}" aria-label="Difficulty level ${entry}" class="level-button ${entry === level ? "selected" : ""}" aria-pressed="${entry === level}">${entry}${draft.programs[entry] ? "" : "·"}</button>`).join("")}</div></div>`;
@@ -257,12 +281,12 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
           <button type="button" class="danger-button" data-step-delete ${canDeleteStep(program, step) ? "" : "disabled"}>Delete</button>
         </div>
         <label class="editor-range"><span>Scatter<output>${step.scatter}</output></span><input type="range" min="0" max="${scatterMaximum}" step="0.5" value="${Math.min(step.scatter, scatterMaximum)}" data-step-scatter></label>
-        <div class="variant-heading"><div class="variant-tabs" role="tablist" aria-label="Ball variants">${step.variants.map((_, index) => `<button type="button" role="tab" data-editor-variant="${index}" class="${index === activeVariant ? "selected" : ""}" aria-selected="${index === activeVariant}">Ball ${ballLabel(stepIndex, index, step.variants.length)}</button>`).join("")}</div>
+        <div class="variant-heading">${tabletMode ? "" : `<div class="variant-tabs" role="tablist" aria-label="Ball variants">${step.variants.map((_, index) => `<button type="button" role="tab" data-editor-variant="${index}" class="${index === activeVariant ? "selected" : ""}" aria-selected="${index === activeVariant}">Ball ${ballLabel(stepIndex, index, step.variants.length)}</button>`).join("")}</div>`}
         <div class="ball-kind" role="group" aria-label="Spin type"><button type="button" data-ball-type="top" class="${ball.type === "top" ? "selected" : ""}" aria-pressed="${ball.type === "top"}">Topspin</button><button type="button" data-ball-type="back" class="${ball.type === "back" ? "selected" : ""}" aria-pressed="${ball.type === "back"}">Backspin</button></div></div>
         <div class="parameter-grid">
           ${rangeControl("Speed", "speed", ball.speed, 0, 10, 0.5)}
           ${rangeControl("Spin", "spin", ball.spin, 0, spinMaximum, 0.5, ` / ${spinMaximum}`)}
-          ${rangeControl("Height", "height", ball.height, -50, 100, 1)}
+          ${tabletMode ? "" : rangeControl("Height", "height", ball.height, -50, 100, 1)}
           ${rangeControl("Drop", "drop", ball.drop, -10, 10, 0.5)}
           ${rangeControl("BPM", "bpm", ball.bpm, 30, 90, 1)}
           ${rangeControl("Reps", "repetitions", ball.repetitions, 1, 100, 1)}
@@ -272,16 +296,35 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
           <label class="editor-switch" title="Serve: first bounce on the robot side"><input type="checkbox" data-ball-serve ${isServeBall(ball) ? "checked" : ""}><span>Serve</span></label>
           <div class="ball-actions" role="group" aria-label="Ball actions">
             <button type="button" disabled title="Test ball unavailable until physical verification passes" aria-label="Test ball unavailable until physical verification passes"><span aria-hidden="true">▶</span></button>
-            <button type="button" data-variant-duplicate title="Add a variant by copying this ball" aria-label="Add a variant by copying this ball">${editorIcon("variant")}</button>
+            ${tabletMode ? "" : `<button type="button" data-variant-duplicate title="Add a variant by copying this ball" aria-label="Add a variant by copying this ball">${editorIcon("variant")}</button>`}
             <button type="button" class="danger-button" data-variant-delete title="${step.variants.length === 1 ? "Cannot delete the only ball variant" : "Delete this ball variant"}" aria-label="Delete this ball variant" ${step.variants.length === 1 ? "disabled" : ""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>
           </div>
         </div>
-        <p class="preview-outcome ${result.ok ? "ok" : "warning"}"><strong>${escapeHtml(outcomeLabel(result))}</strong>${Number.isFinite(result.netClearanceCm) ? ` · net ${result.netClearanceCm.toFixed(1)} cm` : ""}</p>
+        ${tabletMode ? "" : renderPreviewOutcome(ballPreview(ball))}
       </section>`;
   }
 
-  function renderEditorActions(valid, compact = false) {
-    return `<footer class="editor-footer">${compact ? "" : `<span>${dirty ? "Unsaved changes" : "No unsaved changes"}</span>`}<div>
+  function renderPlacementReadout(point) {
+    const side = point.xCm < -1 ? "Backhand" : point.xCm > 1 ? "Forehand" : "Middle";
+    const depth = point.yCm < 46 ? "Deep" : point.yCm > 91 ? "Short" : "Half-long";
+    return `<div class="placement-readout"><strong>${depth} · ${side}</strong><span>${Math.abs(point.xCm).toFixed(0)} cm ${point.xCm < -1 ? "left" : point.xCm > 1 ? "right" : "centre"} · ${point.yCm.toFixed(0)} cm from player end</span></div>`;
+  }
+
+  function renderPreviewOutcome(result) {
+    return `<p class="preview-outcome ${result.ok ? "ok" : "warning"}"><strong>${escapeHtml(outcomeLabel(result))}</strong>${Number.isFinite(result.netClearanceCm) ? ` · net ${result.netClearanceCm.toFixed(1)} cm` : ""}</p>`;
+  }
+
+  function renderTabletReadout(ball) {
+    const result = ballPreview(ball);
+    const point = tablePointFromPosition(requestedPositions.get(ball) ?? previewPosition(result));
+    return `<div class="tablet-footer-readout" role="group" aria-label="Placement and ball outcome" tabindex="0">
+      ${renderPlacementReadout(point)}
+      ${renderPreviewOutcome(result)}
+    </div>`;
+  }
+
+  function renderEditorActions(valid, compact = false, readout = "") {
+    return `<footer class="editor-footer">${readout}${compact ? "" : `<span${readout ? ' class="tablet-save-status"' : ""}>${dirty ? "Unsaved changes" : "No unsaved changes"}</span>`}<div>
       <button class="${compact ? "editor-icon-action" : ""}" type="button" data-editor-cancel aria-label="Cancel" title="Cancel">${editorIcon("cancel")}${compact ? "" : "Cancel"}</button>
       <button class="${compact ? "editor-icon-action " : ""}primary-button" type="button" data-editor-save aria-label="Save program" title="Save program" ${valid && dirty ? "" : "disabled"}>${editorIcon("save")}${compact ? "" : '<span data-save-label>Save program</span>'}</button>
     </div></footer>`;
@@ -296,27 +339,42 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     const populatedLevels = [1, 2, 3].filter((entry) => draft.programs[entry]);
     const sourceLevel = populatedLevels[0] ?? 1;
     const stepScroll = root.querySelector(".step-list")?.scrollTop ?? 0;
+    const parameterScroll = root.querySelector(".editor-tablet-parameters")?.scrollTop ?? 0;
     root.innerHTML = `
-      <div class="editor-shell ${program && editorTab === "placement" ? "editor-shell-placement" : ""}">
-        <header class="editor-header"><span class="eyebrow">VDrill Editor</span><h2>${escapeHtml(draft.name)}</h2><button class="icon-button" type="button" data-editor-close aria-label="Close visual drill editor">×</button>
+      <div class="editor-shell ${tabletMode ? "editor-shell-tablet" : ""} ${!tabletMode && program && editorTab === "placement" ? "editor-shell-placement" : ""}">
+        <header class="editor-header"><span class="eyebrow">VDrill Editor</span><h2>${escapeHtml(draft.name)}</h2>${tabletMode ? "" : `<button class="icon-button" type="button" data-editor-close aria-label="Close visual drill editor">×</button>`}
         <div class="editor-msync-actions" role="group" aria-label="MSYNC copy actions">
           <button type="button" data-msync-copy="inline" title="Copy as MSYNC Inline · current level" aria-label="Copy as MSYNC Inline" ${program ? "" : "disabled"}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M17 2l5 5-10 10-5 1 1-5z"/></svg></button>
           <button type="button" data-msync-copy="reference" title="Copy MSYNC Reference · saved drill ID" aria-label="Copy MSYNC Reference"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
         </div></header>
-        <div class="editor-navigation"><div class="editor-view-tabs" role="tablist" aria-label="Editor view">${["placement", "parameters"].map(tab => `<button type="button" role="tab" id="editor-tab-${tab}" aria-controls="editor-view-${tab}" aria-selected="${editorTab === tab}" tabindex="${editorTab === tab ? 0 : -1}" data-editor-tab="${tab}">${tab === "placement" ? "Placement" : "Parameters"}</button>`).join("")}</div>
+        <div class="editor-navigation">${tabletMode ? "" : `<div class="editor-view-tabs" role="tablist" aria-label="Editor view">${["placement", "parameters"].map(tab => `<button type="button" role="tab" id="editor-tab-${tab}" aria-controls="editor-view-${tab}" aria-selected="${editorTab === tab}" tabindex="${editorTab === tab ? 0 : -1}" data-editor-tab="${tab}">${tab === "placement" ? "Placement" : "Parameters"}</button>`).join("")}</div>`}
           <span data-msync-copy-status role="status">${escapeHtml(copyMessage)}</span>
           <textarea data-msync-copy-fallback aria-label="MSYNC text to copy" readonly ${copyFallback ? "" : "hidden"}>${escapeHtml(copyFallback)}</textarea>
         </div>
-        ${program ? `
+        ${program && tabletMode ? `
+          <div class="editor-workspace editor-tablet-workspace">
+            <div class="editor-tablet-sequence">
+              ${renderBallSelector(program, step, activeVariant)}
+              <div class="tablet-tray-actions">
+                <button class="editor-icon-action" type="button" data-variant-duplicate title="Add a variant by copying this ball" aria-label="Add variant">${editorIcon("variant")}</button>
+                ${renderOrderToggle()}
+              </div>
+            </div>
+            <div class="editor-placement-view">${renderTable(program, step, activeVariant, validation.valid)}</div>
+            <div class="editor-parameters-view editor-tablet-parameters">${renderBallControls(program, step)}</div>
+          </div>
+        ` : program ? `
           <div class="editor-workspace editor-tabbed-workspace">
             <div id="editor-view-placement" class="editor-placement-view" role="tabpanel" aria-labelledby="editor-tab-placement" ${editorTab === "placement" ? "" : "hidden"}>${renderBallSelector(program, step, activeVariant)}${renderTable(program, step, activeVariant, validation.valid)}</div>
             <div id="editor-view-parameters" class="editor-parameters-view" role="tabpanel" aria-labelledby="editor-tab-parameters" ${editorTab === "parameters" ? "" : "hidden"}>${renderStepList(program, step)}${renderBallControls(program, step)}</div>
           </div>
         ` : `<section class="editor-empty"><span class="editor-empty-icon">${level}</span><h3>Level ${level} has no program yet</h3><p>Start from Level ${sourceLevel}, then adjust its steps and ball parameters.</p><button class="primary-button" type="button" data-editor-create-level="${sourceLevel}">Create from Level ${sourceLevel}</button></section>`}
         <p class="dialog-result" role="alert">${validation.valid ? "" : escapeHtml(validation.issues[0]?.message ?? "Program is invalid")}</p>
-        ${!program || editorTab === "parameters" ? renderEditorActions(validation.valid) : ""}
+        ${tabletMode || !program || editorTab === "parameters" ? renderEditorActions(validation.valid, false, tabletMode && step ? renderTabletReadout(step.variants[activeVariant]) : "") : ""}
       </div>`;
     bind();
+    const tabletParameters = root.querySelector(".editor-tablet-parameters");
+    if (tabletParameters) tabletParameters.scrollTop = parameterScroll;
     revealSelectedBall();
     if (editorTab === "parameters") {
       const list = root.querySelector(".step-list");
@@ -332,9 +390,12 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   }
 
   function revealSelectedBall() {
-    if (editorTab !== "placement") return;
-    root.querySelector('[data-placement-picker] [aria-pressed="true"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!tabletMode && editorTab !== "placement") return;
+    const selected = root.querySelector('[data-placement-picker] [aria-pressed="true"]');
+    selected?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (tabletMode && selected?.nextElementSibling?.matches("[data-editor-add-step]")) {
+      selected.nextElementSibling.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     updatePickerArrows();
   }
 
@@ -486,13 +547,13 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
         event.preventDefault();
         const result = ballPreview(currentStep().variants[activeVariant]);
         const requested = requestedPositions.get(currentStep().variants[activeVariant]) ?? previewPosition(result);
-        const position = { ...requested };
+        const position = toDisplay(requested);
         const delta = event.shiftKey ? 5 : 2;
         if (event.key === "ArrowLeft") position.x -= delta;
         if (event.key === "ArrowRight") position.x += delta;
         if (event.key === "ArrowUp") position.y -= delta;
         if (event.key === "ArrowDown") position.y += delta;
-        placeActiveBall(position);
+        placeActiveBall(fromDisplay(position));
         root.querySelector(`.preview-marker.selected`)?.focus();
       });
     });
@@ -501,14 +562,15 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       let drag = null;
       const positionFromEvent = (event) => {
         const bounds = table.getBoundingClientRect();
-        return { x: ((event.clientX - bounds.left) / bounds.width) * 100, y: ((event.clientY - bounds.top) / bounds.height) * 100 };
+        return fromDisplay({ x: ((event.clientX - bounds.left) / bounds.width) * 100, y: ((event.clientY - bounds.top) / bounds.height) * 100 });
       };
       const showTarget = (position) => {
         const x = Math.min(98, Math.max(2, position.x));
         const y = Math.min(98, Math.max(52, position.y));
+        const display = toDisplay({ x, y });
         const target = table.querySelector("[data-placement-target]");
         const line = table.querySelector("[data-placement-line]");
-        if (target) { target.style.left = `${x}%`; target.style.top = `${y}%`; target.classList.add("requested"); }
+        if (target) { target.style.left = `${display.x}%`; target.style.top = `${display.y}%`; target.classList.add("requested"); }
         line?.setAttribute("x2", x); line?.setAttribute("y2", y);
         const [horizontal, vertical] = table.querySelectorAll(".placement-coordinate");
         horizontal?.setAttribute("y1", y); horizontal?.setAttribute("y2", y); horizontal?.setAttribute("x2", x);
@@ -516,9 +578,9 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
         const point = tablePointFromPosition({ x, y });
         const xValue = root.querySelector(".coordinate-x");
         const yValue = root.querySelector(".coordinate-y");
-        if (xValue) { xValue.style.left = `${x}%`; xValue.textContent = point.xCm.toFixed(0); }
-        if (yValue) { yValue.style.top = `${y}%`; yValue.textContent = point.yCm.toFixed(0); }
-        return { x, y };
+        if (xValue) { xValue.style.left = `${display.x}%`; xValue.textContent = (tabletMode ? point.yCm : point.xCm).toFixed(0); }
+        if (yValue) { yValue.style.top = `${display.y}%`; yValue.textContent = (tabletMode ? point.xCm : point.yCm).toFixed(0); }
+        return display;
       };
       table.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
@@ -629,6 +691,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
 
   return Object.freeze({
     async open(id, initialLevel = 1) {
+      tabletMode = isTabletMode();
       stored = await service.get(id);
       if (!stored) throw new Error("Custom drill was not found");
       draft = clone(stored);

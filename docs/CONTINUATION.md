@@ -1,5 +1,10 @@
 # Nova Prime continuation memory
 
+## Mission 1 tablet editor
+
+- Version `0.19.4-mission-1-tablet.6` adds a persistent manual Tablet Mode switch and a shared Visual Ball Editor tuned for the Galaxy Tab A 1280 × 800 landscape browser viewport. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode) and [handover](HANDOVER.md#mission-1-tablet-editor).
+- Android touch and physical robot verification remain pending. Continue physical validation with the tablet candidate before drawing conclusions about hardware behavior.
+
 ## Trainer parity branch · 2026-11-28
 
 - `fix/trainer-repetition-parity` adds a Plus/Trainer icon beside Voice in Reps and Time. Plus is the default and Trainer enables per-repetition draws in live runs. See the [handover](HANDOVER.md#trainer-parity-branch--2026-11-28) for scope and pending physical verification.

@@ -105,7 +105,17 @@ const musicLibrary = new MusicLibraryService(store);
 const audioPlayer = new AudioPlayer();
 const msyncService = new MsyncService(store);
 const msyncSimulator = new MsyncSimulator();
+const tabletModeSwitch = document.querySelector("#tablet-mode");
+const tabletModeKey = "nova-prime-tablet-mode";
+try { tabletModeSwitch.checked = localStorage.getItem(tabletModeKey) === "true"; }
+catch { /* The default is off when storage is unavailable. */ }
+tabletModeSwitch.addEventListener("change", () => {
+  try { localStorage.setItem(tabletModeKey, String(tabletModeSwitch.checked)); }
+  catch { /* The choice still applies for this visit. */ }
+});
+
 const drillEditor = createDrillEditor({
+  isTabletMode: () => tabletModeSwitch.checked,
   dialog: editorDialog,
   root: editorRoot,
   service: customDrillService,

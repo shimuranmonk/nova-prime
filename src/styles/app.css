@@ -1206,3 +1206,183 @@ input, select { width: 100%; min-height: 50px; border: 1px solid var(--line); bo
 .level-button:is([data-level="2"], [data-editor-level="2"])[aria-pressed="false"] {
   color: var(--ink);
 }
+
+.tablet-mode-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.tablet-mode-switch input {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--teal);
+}
+
+.editor-shell-tablet .editor-navigation { padding-block: 0; }
+#editor-dialog .editor-tablet-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(300px, 45dvh) auto;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+}
+.editor-tablet-sequence {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+#editor-dialog .editor-tablet-sequence .placement-picker { margin: 0; }
+.tablet-tray-actions { display: flex; gap: 6px; }
+#editor-dialog .editor-tablet-workspace .editor-placement-view:not([hidden]) {
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+#editor-dialog .editor-tablet-workspace .placement-height-tools {
+  grid-template-rows: minmax(0, 1fr);
+  align-self: stretch;
+}
+#editor-dialog .editor-tablet-workspace .height-adjuster { grid-row: 1; height: 90%; }
+#editor-dialog .editor-tablet-parameters { display: block; min-width: 0; }
+#editor-dialog .editor-tablet-parameters .ball-panel { margin: 0; min-width: 0; }
+#editor-dialog .editor-tablet-parameters .ball-kind { margin-bottom: 4px; }
+#editor-dialog .editor-tablet-parameters .editor-range input { min-height: 32px; }
+#editor-dialog .editor-tablet-parameters .parameter-grid { margin-block: 4px; }
+
+@media (orientation: landscape) and (min-width: 640px) {
+  #editor-dialog .editor-tablet-workspace {
+    grid-template-columns: minmax(0, 1.9fr) minmax(240px, 1fr);
+    grid-template-rows: auto minmax(225px, 1fr);
+    align-content: stretch;
+  }
+  #editor-dialog .editor-tablet-parameters { overflow-y: auto; }
+}
+
+.editor-shell-tablet > :is(.editor-header, .editor-footer) { padding-block: 7px; }
+.editor-tablet-sequence [data-inactive] { text-decoration: line-through; }
+.editor-tablet-sequence [data-preview-variant] small { margin-inline-start: 2px; }
+#editor-dialog .editor-tablet-workspace .preview-panel {
+  grid-template-rows: minmax(0, 1fr);
+}
+.editor-tablet-stage { min-height: 0; container-type: size; }
+#editor-dialog .editor-tablet-stage .table-stage {
+  --table-width: min(100cqw - 82px, (100cqh - 70px) * 1.7967);
+  container-type: normal;
+  grid-template-columns: minmax(27px, 1fr) var(--table-width) minmax(49px, 1fr);
+  grid-template-rows: 48px calc(var(--table-width) * .55657) 22px;
+  align-content: center;
+}
+#editor-dialog .editor-tablet-stage .table-ruler-x { grid-column: 2; grid-row: 3; }
+#editor-dialog .editor-tablet-stage .table-ruler-y { grid-column: 1; grid-row: 2; }
+#editor-dialog .editor-tablet-stage .coordinate-y { left: auto; right: 0; }
+#editor-dialog .editor-tablet-stage .placement-height-tools { grid-column: 3; grid-row: 2; justify-self: start; margin-inline-start: 4px; }
+#editor-dialog .editor-tablet-stage .table-preview {
+  grid-column: 2;
+  grid-row: 2;
+  height: 100%;
+  aspect-ratio: 2.74 / 1.525;
+  background: linear-gradient(to bottom, transparent calc(50% - 1px), #ffffffb8 50%, transparent calc(50% + 1px)), #245b9b;
+}
+.editor-tablet-stage .table-net { inset: 0 auto 0 calc(50% - 2px); width: 4px; height: 100%; }
+.editor-tablet-stage .table-landing-zone { inset: 0 0 0 50%; border-top: 0; }
+.editor-tablet-stage .table-label.player { inset: 7px 8px auto auto; }
+
+.tablet-placement-heading {
+  grid-area: 1 / 1 / 2 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.tablet-placement-heading .placement-heading { margin: 0; overflow-wrap: anywhere; }
+#editor-dialog .tablet-placement-heading .tablet-robot-tools {
+  display: flex;
+  flex-shrink: 0;
+  margin: 0;
+}
+#editor-dialog .tablet-robot-tools .editor-icon-action { min-height: 44px; }
+#editor-dialog .tablet-robot-tools svg { width: 24px; height: 24px; }
+#editor-dialog .editor-tablet-sequence .tray-add-ball {
+  border-style: dashed;
+  border-color: var(--teal);
+  color: var(--teal-dark);
+}
+@media (orientation: landscape) and (min-width: 930px) {
+  #editor-dialog .editor-tablet-parameters .parameter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .editor-shell-tablet > :is(.editor-header, .editor-footer) { padding-block: 3px; }
+}
+
+#editor-dialog .tablet-footer-readout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+#editor-dialog .tablet-footer-readout .placement-readout {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  margin: 0;
+}
+#editor-dialog .tablet-footer-readout .preview-outcome { margin: 0; }
+.editor-shell-tablet .editor-footer > div:last-child { flex: none; }
+.tablet-save-status {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 900px) {
+  #editor-dialog .tablet-footer-readout { gap: 12px; }
+  #editor-dialog .tablet-footer-readout :is(.placement-readout, .placement-readout span, .preview-outcome) {
+    font-size: .64rem;
+  }
+  #editor-dialog .editor-shell-tablet > .editor-footer button { padding-inline: 8px; }
+}
+
+@media (orientation: landscape) and (min-width: 1180px) and (min-height: 700px) {
+  #editor-dialog .editor-tablet-workspace {
+    grid-template-columns: minmax(0, 2.5fr) minmax(340px, 1fr);
+    gap: 12px;
+  }
+  #editor-dialog .editor-tablet-workspace .preview-panel,
+  #editor-dialog .editor-tablet-parameters .ball-panel { padding: 14px; }
+  #editor-dialog .editor-tablet-sequence button,
+  #editor-dialog .tablet-robot-tools .editor-icon-action,
+  #editor-dialog .editor-tablet-parameters button:not(.preview-marker) {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  #editor-dialog .editor-tablet-stage .table-stage {
+    --table-width: min(100cqw - 82px, (100cqh - 76px) * 1.7967);
+    grid-template-rows: 54px calc(var(--table-width) * .55657) 22px;
+  }
+  #editor-dialog .editor-tablet-stage .preview-marker {
+    width: 30px;
+    height: 30px;
+    font-size: .7rem;
+  }
+  #editor-dialog .editor-tablet-parameters .editor-range input { min-height: 44px; }
+  #editor-dialog .editor-tablet-parameters :is(.parameter-scope-row, .step-actions) { margin-bottom: 12px; }
+  #editor-dialog .editor-tablet-parameters .parameter-grid { margin-block: 8px; gap: 8px 12px; }
+  #editor-dialog .editor-tablet-parameters .ball-flags { margin-top: 12px; }
+  #editor-dialog .tablet-footer-readout { gap: 20px; }
+}
