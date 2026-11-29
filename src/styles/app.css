@@ -1714,12 +1714,13 @@ dialog input::file-selector-button { padding: 5px 9px; }
 .tablet-training {
   --tablet-row-height: 44px;
   --tablet-row-gap: 6px;
+  --tablet-visible-rows: 3;
 }
 .tablet-session-workspace { min-height: 0; }
 .tablet-training [data-tablet-list] {
   grid-auto-rows: var(--tablet-row-height);
   gap: var(--tablet-row-gap);
-  max-height: calc(3 * var(--tablet-row-height) + 2 * var(--tablet-row-gap));
+  max-height: calc(var(--tablet-visible-rows) * var(--tablet-row-height) + (var(--tablet-visible-rows) - 1) * var(--tablet-row-gap));
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -1745,7 +1746,12 @@ dialog input::file-selector-button { padding: 5px 9px; }
 }
 @media (orientation: landscape) and (min-width: 900px) and (min-height: 540px) {
   .app-shell:has(.tablet-training) { overflow: hidden; }
-  .app-shell:has(.tablet-training) > .app-footer { flex-shrink: 0; }
+  .app-shell:has(.tablet-training) > .app-footer {
+    flex: none;
+    padding-top: 10px;
+    color: var(--muted);
+    font-size: .76rem;
+  }
   .tablet-session-settings { display: flex; flex-direction: column; }
   .tablet-session-configuration { min-height: 0; max-height: 52%; overflow-y: auto; overscroll-behavior-y: contain; }
   .tablet-session-configuration .setup-card { padding-block: 10px; }
@@ -1762,5 +1768,23 @@ dialog input::file-selector-button { padding: 5px 9px; }
 
 @media (orientation: landscape) and (min-width: 900px) and (min-height: 700px) {
   .tablet-session-configuration { max-height: none; }
-  .tablet-session-library { flex: none; }
+  .tablet-session-configuration .control-group { margin-block: 6px; }
+  .tablet-session-configuration .level-button { width: 44px; height: 44px; }
+  .tablet-session-configuration .session-form { gap: 7px; }
+  .tablet-session-library {
+    --tablet-visible-rows: 4;
+    flex: 1 0 auto;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 1180px) and (min-height: 700px) {
+  .tablet-custom-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tablet-custom-controls :is(.custom-toolbar, .pill-row) { margin: 0; }
+  .tablet-custom-controls .pill { padding-inline: 10px; }
 }

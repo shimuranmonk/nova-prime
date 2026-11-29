@@ -578,6 +578,7 @@ function customDrills(session) {
   const counts = Object.fromEntries(CUSTOM_GROUPS.map((group) => [group, customCache.filter((drill) => drill.group === group).length]));
   return `
     <section id="drill-panel-custom" class="app-card library-card" role="tabpanel" tabindex="0" aria-labelledby="drill-tab-custom" aria-hidden="${uiState.drillTab !== "custom"}" ${uiState.drillTab !== "custom" ? "hidden" : ""}>
+      ${tabletModeSwitch.checked ? '<div class="tablet-custom-controls">' : ""}
       <div class="custom-toolbar">
         <button class="small-button" type="button" data-custom-new ${locked ? "disabled" : ""}>+ New Drill ${uiState.group}</button>
         <button type="button" data-custom-arrange class="small-button ${uiState.customArrange ? "active" : ""}" ${locked || groupDrills.length < 2 ? "disabled" : ""}>${uiState.customArrange ? "Done" : "Arrange"}</button>
@@ -585,6 +586,7 @@ function customDrills(session) {
         <label class="small-button import-button ${locked ? "disabled" : ""}">Import<input id="custom-import" type="file" accept="application/json,.json" ${locked ? "disabled" : ""}></label>
       </div>
       <div class="pill-row" role="group" aria-label="Custom drill group">${CUSTOM_GROUPS.map((group) => `<button type="button" data-group="${group}" class="pill ${uiState.group === group ? "selected" : ""}" aria-pressed="${uiState.group === group}" ${locked ? "disabled" : ""}>Group ${group} <small>${counts[group]}</small></button>`).join("")}</div>
+      ${tabletModeSwitch.checked ? "</div>" : ""}
       ${customMessage ? `<p class="custom-message" role="status">${escapeHtml(customMessage)}</p>` : ""}
       <div class="custom-drill-grid"${tabletModeSwitch.checked && groupDrills.length ? ` data-tablet-list="custom-${uiState.group}" tabindex="0" role="group" aria-label="My drills"` : ""}>${groupDrills.map((drill, index) => customDrillCard(drill, locked, index, groupDrills.length)).join("")}</div>
       ${groupDrills.length === 0 ? `<div class="empty-library"><strong>Group ${uiState.group} is empty</strong><span>Create a drill here or import a Nova Prime drill file.</span></div>` : ""}
