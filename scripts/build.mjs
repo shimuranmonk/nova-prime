@@ -1,3 +1,4 @@
+import { copyDistributionNotices } from "./distribution-notices.mjs";
 import { access, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,8 +26,7 @@ if (!indexHtml.includes(`<meta name="nova-prime-version" content="${packageJson.
   throw new Error("Application version marker is missing from index.html");
 }
 await writeFile(path.join(output, "index.html"), indexHtml, "utf8");
-await cp(path.join(root, "LICENSE"), path.join(output, "LICENSE"));
-await cp(path.join(root, "THIRD_PARTY_NOTICES.md"), path.join(output, "THIRD_PARTY_NOTICES.md"));
+await copyDistributionNotices(root, output);
 await cp(path.join(root, "src"), path.join(output, "src"), { recursive: true });
 await writeFile(path.join(output, ".nojekyll"), "", "utf8");
 await writeFile(

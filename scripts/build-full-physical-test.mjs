@@ -1,3 +1,4 @@
+import { copyDistributionNotices } from "./distribution-notices.mjs";
 import { access, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,8 +16,7 @@ catch (error) { if (error?.code !== "ENOENT") throw error; }
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 await mkdir(output, { recursive: true });
 await cp(path.join(root, "src"), path.join(output, "src"), { recursive: true });
-await cp(path.join(root, "LICENSE"), path.join(output, "LICENSE"));
-await cp(path.join(root, "THIRD_PARTY_NOTICES.md"), path.join(output, "THIRD_PARTY_NOTICES.md"));
+await copyDistributionNotices(root, output);
 const html = (await readFile(path.join(root, "index.html"), "utf8"))
   .replace('type="module" src="./src/app/bootstrap.js"', 'type="module" src="./src/app/full-physical-test-bootstrap.js"')
   .replace('<link rel="stylesheet" href="./src/styles/live-robot-controls.css">', '<link rel="stylesheet" href="./src/styles/live-robot-controls.css">');

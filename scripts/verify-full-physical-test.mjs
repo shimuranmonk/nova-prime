@@ -1,3 +1,4 @@
+import { verifyDistributionNotices } from "./distribution-notices.mjs";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,8 +12,7 @@ if (meta.physicalTestOnly !== true || meta.productionMainGateOpen !== true || me
 const html = await readFile(path.join(dist, "index.html"), "utf8");
 if (!html.includes('type="module" src="./src/app/full-physical-test-bootstrap.js"')) throw new Error("Test build entry point is missing");
 if (/https?:\/\/(?!www\.w3\.org)/i.test(html) || /(?:src|href)=["']\/(?!\/)/i.test(html)) throw new Error("Test build contains remote or root-relative runtime assets");
-await access(path.join(dist, "LICENSE"));
-await access(path.join(dist, "THIRD_PARTY_NOTICES.md"));
+await verifyDistributionNotices(root, dist);
 const flags = await readFile(path.join(dist, "src/app/feature-flags.js"), "utf8");
 if (!/robot:\s*true/.test(flags)) throw new Error("Test package does not inherit the completed production robot gate");
 const productionBootstrap = await readFile(path.join(dist, "src/app/bootstrap.js"), "utf8");

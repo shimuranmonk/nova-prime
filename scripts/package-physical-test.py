@@ -20,7 +20,7 @@ if meta.get("physicalTestOnly") is not True or meta.get("distribution") != "phys
     raise SystemExit("Refusing to package a build not marked physical-test-only")
 if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+-]*", version):
     raise SystemExit("Invalid physical-test build version")
-required = ["index.html", "physical-test.css", "LICENSE", "THIRD_PARTY_NOTICES.md", "build-meta.json", "src/app/physical-test-bootstrap.js"]
+required = ["index.html", "physical-test.css", "THIRD_PARTY_NOTICES.md", "build-meta.json", "src/app/physical-test-bootstrap.js"]
 for name in required:
     if not (dist / name).is_file():
         raise SystemExit(f"Required physical-test file missing: {name}")

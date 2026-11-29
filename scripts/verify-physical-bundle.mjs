@@ -1,3 +1,4 @@
+import { verifyDistributionNotices } from "./distribution-notices.mjs";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,9 +37,7 @@ async function filesUnder(directory, prefix = "") {
 }
 const files = await filesUnder(dist);
 if (files.some((file) => forbiddenFiles.has(file))) throw new Error("Production bootstrap or feature flags leaked into the physical-test build");
-const license = await readFile(path.join(dist, "LICENSE"), "utf8");
-if (!license.includes("GNU AFFERO GENERAL PUBLIC LICENSE")) throw new Error("Physical-test bundle is missing AGPL license text");
-await access(path.join(dist, "THIRD_PARTY_NOTICES.md"));
+await verifyDistributionNotices(root, dist);
 for (const file of files.filter((item) => item.endsWith(".js"))) {
   const source = await readFile(path.join(dist, file), "utf8");
   const imports = source.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?:[^"'\n]*?\sfrom\s*)?["']([^"']+)["']/g);

@@ -14,8 +14,8 @@ if meta.get("distribution") != "full-physical-test-only" or meta.get("production
 archive = root / f"nova-prime-{meta['version']}-full-physical-test{'-' + variant if variant else ''}.zip"
 if archive.exists():
     raise SystemExit(f"Archive already exists; preserving it: {archive.name}")
-if not (dist / "index.html").is_file() or not (dist / "LICENSE").is_file() or not (dist / "THIRD_PARTY_NOTICES.md").is_file():
-    raise SystemExit("Build is missing index.html, LICENSE, or third-party notices")
+if not (dist / "index.html").is_file() or not (dist / "THIRD_PARTY_NOTICES.md").is_file():
+    raise SystemExit("Build is missing index.html or third-party notices")
 with ZipFile(archive, "x", compression=ZIP_DEFLATED, compresslevel=9) as bundle:
     for file in sorted(dist.rglob("*")):
         if file.is_file():
