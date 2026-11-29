@@ -1,8 +1,6 @@
 # Third-party notices and provenance
 
-Nova Prime copyright © 2026 shimuranmonk and Nova Prime contributors. Project material that its copyright holders have authorized for release is licensed under `AGPL-3.0-or-later`; see `LICENSE`.
-
-That license grant does not override third-party copyright, trademark, patent, or other rights. Contributors are responsible for contributing only material they have the right to license under the project's terms.
+Copyright © 2026 Needful Things IT Services. All rights reserved.
 
 ## Community acknowledgements
 
