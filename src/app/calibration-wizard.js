@@ -1,3 +1,4 @@
+import { confirmAction } from "./themed-dialog.js";
 import { AdaptiveCalibrationPlan } from "../domain/calibration/adaptive-plan.js";
 import { CENTERED_SETUP } from "../domain/calibration/trainer-physics.js";
 import { createBall } from "../domain/drills/schema.js";
@@ -78,7 +79,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
 
   async function requestClose() {
     if (saving || shotState === "stopping") return;
-    if (dirty && !globalThis.confirm("Close calibration without saving these observations?")) return;
+    if (dirty && !await confirmAction("Close calibration without saving these observations?", { title: "Unsaved calibration", confirmLabel: "Discard", danger: true })) return;
     if (shotState === "firing" && !(await stopShot())) return;
     dirty = false;
     dialog.close();

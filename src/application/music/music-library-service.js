@@ -122,19 +122,19 @@ export class MusicLibraryService {
     return this.#savePlaylist(createPlaylist({ name: cleanName(name, "New playlist") }), trackIds);
   }
 
-  async updatePlaylist(id, { name, trackIds }) {
+  async updatePlaylist(id, { name, trackIds }, { allowEmpty = false } = {}) {
     const current = await this.store.get("playlists", id);
     if (!current) throw new Error("Playlist was not found");
-    return this.#savePlaylist({ ...current, name: cleanName(name, current.name), updatedAt: this.now() }, trackIds);
+    return this.#savePlaylist({ ...current, name: cleanName(name, current.name), updatedAt: this.now() }, trackIds, allowEmpty);
   }
 
   async deletePlaylist(id) {
     await this.store.delete("playlists", id);
   }
 
-  async #savePlaylist(base, trackIds) {
+  async #savePlaylist(base, trackIds, allowEmpty = false) {
     const ids = [...(trackIds ?? [])].map(String);
-    if (ids.length === 0) throw new Error("A playlist needs at least one track");
+    if (!allowEmpty && ids.length === 0) throw new Error("A playlist needs at least one track");
     const tracks = new Map((await this.tracks()).map((track) => [track.id, track]));
     const missing = ids.filter((id) => !tracks.has(id));
     if (missing.length) throw new Error(`Playlist contains ${missing.length} missing track${missing.length === 1 ? "" : "s"}`);

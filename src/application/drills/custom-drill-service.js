@@ -172,7 +172,7 @@ export class CustomDrillService {
     return copy;
   }
 
-  async copyBuiltin(source, group = "A") {
+  async copyBuiltin(source, group = "A", name = source.name) {
     assertGroup(group);
     const records = await this.list(group);
     if (records.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${group} is full`);

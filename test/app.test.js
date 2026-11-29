@@ -15,7 +15,7 @@ test("production bootstrap mounts the integrated controls without test-only ackn
   assert.match(bootstrap, /FEATURE_FLAGS\.robot && globalThis\.NOVA_PRIME_FULL_TEST_BUILD !== true/);
   assert.match(bootstrap, /live-robot-runtime\.js/);
   assert.match(runtime, /testOnly && !preflight\(\)/);
-  assert.match(runtime, /testOnly && !globalThis\.confirm/);
+  assert.match(runtime, /testOnly && !await confirmAction/);
   assert.match(runtime, /id="full-test-stop"[^>]*>Stop robot/);
   assert.match(runtime, /setupPill && setupPill\.textContent !== readyLabel/);
   assert.match(runtime, /helper\?\.textContent\.includes\("Sends no robot commands and records zero dispatched balls\."\)/);

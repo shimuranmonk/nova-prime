@@ -1,3 +1,4 @@
+import { confirmAction } from "./themed-dialog.js";
 import { BALL_LIMITS, BALL_TYPES, spinLimitForSpeed } from "../domain/drills/schema.js";
 import { remoteStartMode } from "./remote-button.js";
 import { LiveMsync } from "../application/msync/live-msync.js";
@@ -350,7 +351,8 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
     const drill = bridge.resolveDrill(bridge.uiState.drillId);
     const program = bridge.programForDrill(drill);
     if (mode !== "msync" && !program) throw new Error("Select a drill before starting.");
-    if (testOnly && !globalThis.confirm(`This is a LIVE physical robot session (${mode.toUpperCase()}). Balls may launch. Keep the area clear and physical power within reach. Continue?`)) return;
+    if (testOnly && !await confirmAction(`This is a LIVE physical robot session (${mode.toUpperCase()}). Balls may launch. Keep the area clear and physical power within reach. Continue?`)) return;
+    assertPreparation(generation);
     let spec;
     let initialPacket = null;
     let series = null;
@@ -362,7 +364,8 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
       msync = await bridge.msyncService.revalidate(track.msyncAttachmentId);
       assertPreparation(generation);
       if (!msync.valid) throw new Error(msync.validation.errors[0]?.message ?? "MSYNC validation failed.");
-      if (msync.newWarnings?.length && !globalThis.confirm(`${msync.newWarnings.length} new MSYNC warnings:\n${msync.newWarnings.map(w => w.message).join("\n")}\nContinue?`)) return;
+      if (msync.newWarnings?.length && !await confirmAction(`${msync.newWarnings.length} new MSYNC warnings:\n${msync.newWarnings.map(w => w.message).join("\n")}\nContinue?`)) return;
+      assertPreparation(generation);
       if (msync.newWarnings?.length) await bridge.msyncService.acceptWarnings(msync.attachment.id, msync.validation.warnings);
       assertPreparation(generation);
       spec = bridge.createSessionSpec({ mode, level: bridge.uiState.level, msyncAttachmentId: msync.attachment.id, pauseSeconds: 0 });

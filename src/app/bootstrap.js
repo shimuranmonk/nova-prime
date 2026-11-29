@@ -1,3 +1,4 @@
+import { confirmAction, showCopyValue } from "./themed-dialog.js";
 import { createRemotePressHandler, learnRemoteKey, matchesRemoteKey, remoteStartMode, submitRemoteStart } from "./remote-button.js";
 import { BallStatistics } from "../application/ball-statistics.js";
 import { updateSessionScreen } from "./session-screen.js";
@@ -50,6 +51,7 @@ let migrationPreview = null;
 let customMessage = "";
 let builtinMessage = "";
 let builtinPreferences = {};
+let builtinProgramEdits = {};
 let customCache = [];
 let calibrationProfile = null;
 let calibrationMessage = "";
@@ -122,14 +124,22 @@ const drillEditor = createDrillEditor({
   root: editorRoot,
   service: customDrillService,
   getCalibration: () => calibrationService.active(),
+  saveBuiltin: (drill, changes) => builtinPreferencesService.saveProgram(drill, changes),
+  getCustomGroup: () => uiState.group,
   onExport: downloadCustomDrill,
   onDeleted: finishDrillDeletion,
   onSaved: async (saved) => {
     uiState.drillId = saved.id;
-    uiState.group = saved.group;
-    uiState.drillTab = "custom";
-    customMessage = "Ball program saved.";
-    await refreshCustomCache();
+    if (saved.source === "builtin") {
+      uiState.drillTab = "builtin";
+      builtinMessage = "Built-in program saved.";
+      await refreshBuiltinPreferences();
+    } else {
+      uiState.group = saved.group;
+      uiState.drillTab = "custom";
+      customMessage = "Ball program saved.";
+      await refreshCustomCache();
+    }
     if (["train", "calibration"].includes(activeRoute)) await render(activeRoute);
   },
 });
@@ -154,7 +164,7 @@ async function refreshCustomCache() {
 }
 
 async function refreshBuiltinPreferences() {
-  builtinPreferences = await builtinPreferencesService.load();
+  [builtinPreferences, builtinProgramEdits] = await Promise.all([builtinPreferencesService.load(), builtinPreferencesService.loadPrograms()]);
 }
 
 async function refreshCalibrationProfile() {
@@ -163,7 +173,7 @@ async function refreshCalibrationProfile() {
 
 async function refreshMusicCache() {
   [trackCache, playlistCache] = await Promise.all([musicLibrary.tracks(), musicLibrary.playlists()]);
-  if (uiState.playlistId && !playlistCache.some((playlist) => playlist.id === uiState.playlistId)) uiState.playlistId = null;
+  if (uiState.playlistId && !playlistCache.some((playlist) => playlist.id === uiState.playlistId && playlist.items.length)) uiState.playlistId = null;
   uiState.quickTrackIds = uiState.quickTrackIds.filter((id) => trackCache.some((track) => track.id === id));
 }
 
@@ -173,8 +183,13 @@ async function refreshMsyncCache() {
   if (!attachedTracks.some((track) => track.id === uiState.msyncTrackId)) uiState.msyncTrackId = attachedTracks[0]?.id ?? null;
 }
 
+function effectiveBuiltin(drill) {
+  const changes = drill && builtinProgramEdits[drill.id];
+  return changes ? { ...drill, ...changes } : drill;
+}
+
 function resolveDrill(id) {
-  return getBuiltinDrill(id) ?? customCache.find((drill) => drill.id === id) ?? null;
+  return effectiveBuiltin(getBuiltinDrill(id)) ?? customCache.find((drill) => drill.id === id) ?? null;
 }
 
 function programForDrill(drill) {
@@ -460,7 +475,7 @@ function setupCard(session) {
   const msync = selectedMsync();
   const sourceOptions = [
     ...(uiState.quickTrackIds.length ? [`<option value="quick" ${uiState.playlistId ? "" : "selected"}>Quick Music · ${uiState.quickTrackIds.length} tracks</option>`] : []),
-    ...playlistCache.map((playlist) => `<option value="${escapeHtml(playlist.id)}" ${uiState.playlistId === playlist.id ? "selected" : ""}>${escapeHtml(playlist.name)} · ${playlist.items.length} tracks</option>`),
+    ...playlistCache.filter((playlist) => playlist.items.length).map((playlist) => `<option value="${escapeHtml(playlist.id)}" ${uiState.playlistId === playlist.id ? "selected" : ""}>${escapeHtml(playlist.name)} · ${playlist.items.length} tracks</option>`),
   ].join("");
   const musicForm = `
       <form id="session-form" class="session-form music-session-form">
@@ -520,15 +535,15 @@ function drillCard(drill, locked) {
 
 function drillLibrary(session) {
   const locked = session.state !== SESSION_STATES.IDLE;
-  const drills = getBuiltinDrills(uiState.category);
-  const selected = getBuiltinDrill(uiState.drillId);
+  const drills = getBuiltinDrills(uiState.category).map(effectiveBuiltin);
+  const selected = effectiveBuiltin(getBuiltinDrill(uiState.drillId));
   const activeSteps = selected?.programs?.[uiState.level]?.steps?.filter((step) => step.enabled).length ?? 0;
   const random = randomOrderFor(selected);
   return `
     <section id="drill-panel-builtin" class="app-card library-card" role="tabpanel" tabindex="0" aria-labelledby="drill-tab-builtin" aria-hidden="${uiState.drillTab !== "builtin"}" ${uiState.drillTab !== "builtin" ? "hidden" : ""}>
       <div class="library-controls">
         <div class="pill-row" role="group" aria-label="Drill category">${BUILTIN_GROUPS.map(({ id, label, count }) => `<button type="button" data-category="${id}" class="pill ${uiState.category === id ? "selected" : ""}" aria-pressed="${uiState.category === id}" ${locked ? "disabled" : ""}>${id === "combined" ? "Mixed" : id === "complex" ? "Multi" : label} <small>${count}</small></button>`).join("")}</div>
-        <div class="library-heading-actions"><button class="small-button order-toggle ${random ? "active" : ""}" type="button" data-builtin-order aria-pressed="${random}" aria-label="Random order" title="${random ? "Random order · switch to sequential" : "Sequential order · switch to random"}" ${locked || !selected || activeSteps < 2 ? "disabled" : ""}>${editorIcon(random ? "random" : "sequential")}</button><button class="small-button library-icon-button" type="button" data-builtin-reset aria-label="Reset settings" title="Reset settings" ${locked || !Object.keys(builtinPreferences).length ? "disabled" : ""}>${editorIcon("reset")}</button></div>
+        <div class="library-heading-actions"><button class="small-button order-toggle ${random ? "active" : ""}" type="button" data-builtin-order aria-pressed="${random}" aria-label="Random order" title="${random ? "Random order · switch to sequential" : "Sequential order · switch to random"}" ${locked || !selected || activeSteps < 2 ? "disabled" : ""}>${editorIcon(random ? "random" : "sequential")}</button><button class="small-button library-icon-button" type="button" data-builtin-reset aria-label="Reset settings" title="Reset settings" ${locked || !(Object.keys(builtinPreferences).length || Object.keys(builtinProgramEdits).length) ? "disabled" : ""}>${editorIcon("reset")}</button></div>
       </div>
       ${builtinMessage ? `<p class="helper-text" role="status">${escapeHtml(builtinMessage)}</p>` : ""}
       <div class="drill-grid ${uiState.category === "complex" ? "" : "drill-grid-paired"}">${drills.map((drill) => drillCard(drill, locked)).join("")}</div>
@@ -645,7 +660,7 @@ async function msyncView() {
 }
 
 function tabletSourceAction(action, label, enabled = true) {
-  const symbols = { "create-playlist": "playlist", "import-msync": "timeline" };
+  const symbols = { "create-playlist": "playlist", "edit-playlist": "edit", "import-msync": "timeline" };
   const symbol = action.startsWith("delete") ? "delete" : symbols[action];
   const icon = symbol ? editorIcon(symbol)
     : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -678,7 +693,7 @@ function tabletTrainingSources() {
     ${section("tablet-tracks-title", "Music tracks", tracks, "No tracks saved.",
       tabletSourceAction("import-audio", "Import audio") + tabletSourceAction("delete-audio", "Delete audio", tracks.length > 0))}
     ${section("tablet-playlists-title", "Playlists", playlists, "No playlists saved.",
-      tabletSourceAction("create-playlist", "Create playlist", tracks.length > 0) + tabletSourceAction("delete-playlist", "Delete playlist", playlists.length > 0))}
+      tabletSourceAction("create-playlist", "Create playlist", tracks.length > 0) + tabletSourceAction("edit-playlist", "Edit playlist", playlists.length > 0) + tabletSourceAction("delete-playlist", "Delete playlist", playlists.length > 0))}
     ${section("tablet-msync-title", "Validated MSYNC", timelines, "No validated timelines.",
       tabletSourceAction("import-msync", "Add MSYNC timeline", tracks.length > 0) + tabletSourceAction("delete-msync", "Remove MSYNC timeline", timelines.length > 0))}
   </aside>`;
@@ -691,6 +706,14 @@ function openTabletSourceAction(action) {
     ${entries.map(entry => `<option value="${escapeHtml(entry.id)}" ${entry.id === selected ? "selected" : ""}>${escapeHtml(entry.displayName ?? entry.name)}</option>`).join("")}
   </select></label>`;
   const audio = () => select("Audio track", "trackId", trackCache, uiState.quickTrackIds[0]);
+  const playlistTracks = (ids) => `<fieldset class="tablet-playlist-tracks"><legend>Available tracks</legend>
+    <div class="tablet-playlist-track-list">${trackCache.map(track => `<label>
+      <input type="checkbox" name="tracks" value="${escapeHtml(track.id)}" ${ids.includes(track.id) ? "checked" : ""}>
+      <span>${escapeHtml(track.displayName)}</span>
+      <small>${formatDuration(track.durationMs)}</small>
+    </label>`).join("")}</div>
+  </fieldset>`;
+  const currentPlaylist = playlistCache.find(playlist => playlist.id === uiState.playlistId) ?? playlistCache[0];
   const actions = {
     "import-audio": {
       title: "Import audio", submit: "Import", fields: () => '<label>Audio files<input name="files" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" multiple required></label>',
@@ -703,17 +726,39 @@ function openTabletSourceAction(action) {
     "create-playlist": {
       title: "Create playlist", submit: "Create",
       fields: () => `<label>Playlist name<input name="name" maxlength="80" required autofocus></label>
-        <fieldset class="tablet-playlist-tracks"><legend>Available tracks</legend>
-          <div class="tablet-playlist-track-list">${trackCache.map(track => `<label>
-            <input type="checkbox" name="tracks" value="${escapeHtml(track.id)}" ${!uiState.playlistId && uiState.quickTrackIds.includes(track.id) ? "checked" : ""}>
-            <span>${escapeHtml(track.displayName)}</span>
-            <small>${formatDuration(track.durationMs)}</small>
-          </label>`).join("")}</div>
-        </fieldset>`,
+        ${playlistTracks(uiState.playlistId ? [] : uiState.quickTrackIds)}`,
       run: async (_, data) => {
         const playlist = await musicLibrary.createPlaylist(data.get("name"), data.getAll("tracks"));
         uiState.mode = "music";
         uiState.playlistId = playlist.id;
+      },
+    },
+    "edit-playlist": {
+      title: "Edit playlist", submit: "Save",
+      fields: () => select("Playlist", "playlistId", playlistCache, currentPlaylist.id)
+        + `<div data-edit-playlist-tracks>${playlistTracks(currentPlaylist.items.map(item => item.trackId))}</div>
+          <button class="outline-button" type="button" data-clear-playlist>Remove all tracks</button>`,
+      extra: '<button class="danger-button" name="operation" value="delete" type="submit">Delete playlist</button>',
+      bind(form) {
+        form.elements.playlistId.addEventListener("change", () => {
+          const playlist = playlistCache.find(entry => entry.id === form.elements.playlistId.value);
+          form.querySelector("[data-edit-playlist-tracks]").innerHTML = playlistTracks(playlist.items.map(item => item.trackId));
+        });
+        form.querySelector("[data-clear-playlist]").addEventListener("click", () => {
+          form.querySelectorAll("[name=tracks]").forEach(input => { input.checked = false; });
+        });
+      },
+      async run(_, data, operation) {
+        const playlist = playlistCache.find(entry => entry.id === data.get("playlistId"));
+        if (operation === "delete") {
+          if (!await confirmAction(`Delete “${playlist.name}”? The audio tracks will remain stored.`, { title: "Delete playlist", confirmLabel: "Delete", danger: true })) return false;
+          await musicLibrary.deletePlaylist(playlist.id);
+          return;
+        }
+        const oldIds = [...playlist.items].sort((a, b) => a.order - b.order).map(item => item.trackId);
+        const chosen = data.getAll("tracks");
+        const trackIds = [...oldIds.filter(id => chosen.includes(id)), ...chosen.filter(id => !oldIds.includes(id))];
+        await musicLibrary.updatePlaylist(playlist.id, { name: playlist.name, trackIds }, { allowEmpty: true });
       },
     },
     "delete-playlist": {
@@ -729,7 +774,7 @@ function openTabletSourceAction(action) {
         let result = await msyncService.attach(file, trackId);
         if (result.requiresWarningAcceptance) {
           const warnings = result.validation.warnings.map(warning => warning.message).join("\n");
-          if (!globalThis.confirm(`MSYNC warnings:\n${warnings}\nAttach anyway?`)) throw new Error("Warnings were not accepted.");
+          if (!await confirmAction(`MSYNC warnings:\n${warnings}\nAttach anyway?`)) throw new Error("Warnings were not accepted.");
           result = await msyncService.attach(file, trackId, { acceptWarnings: true });
         }
         if (!result.attached) throw new Error(result.validation.errors.map(error => error.message).join(" "));
@@ -756,9 +801,11 @@ function openTabletSourceAction(action) {
     <div class="dialog-actions">
       <button type="button" data-source-cancel>Cancel</button>
       <button type="submit" class="${action.startsWith("delete") ? "danger-button" : "primary-button"}">${config.submit}</button>
+      ${config.extra ?? ""}
     </div>
   </form>`;
   const form = dialog.querySelector("form");
+  config.bind?.(form);
   const buttons = form.querySelectorAll("button");
   let saving = false;
   dialog.querySelector("[data-source-cancel]").addEventListener("click", () => dialog.close());
@@ -770,7 +817,11 @@ function openTabletSourceAction(action) {
     saving = true;
     buttons.forEach(button => { button.disabled = true; });
     try {
-      await config.run(form, new FormData(form));
+      const result = await config.run(form, new FormData(form), event.submitter?.value);
+      if (result === false) {
+        buttons.forEach(button => { button.disabled = false; });
+        return;
+      }
       dialog.close();
       await render("train");
     } catch (error) {
@@ -1032,14 +1083,23 @@ function openDrillActions(id) {
   const builtin = Boolean(getBuiltinDrill(id));
   const dialog = document.createElement("dialog");
   dialog.className = "drill-dialog drill-action-dialog";
-  dialog.innerHTML = `<h2>${escapeHtml(source.name)}</h2><div class="dialog-actions"><button type="button" data-edit>Edit${builtin ? " a copy" : ""}</button><button type="button" data-copy>Save to My drills</button><button type="button" data-close>Cancel</button></div><p role="alert"></p>`;
+  dialog.innerHTML = `<h2>${escapeHtml(source.name)}</h2><div class="dialog-actions"><button type="button" data-edit>Edit</button><button type="button" data-copy>Save to My Drills</button><button type="button" data-close>Cancel</button></div><p role="alert"></p>`;
   document.body.append(dialog);
   dialog.querySelector("[data-close]").onclick = () => dialog.close();
   dialog.addEventListener("close", () => dialog.remove());
   const run = async (edit) => {
     try {
+      if (builtin && edit) {
+        disarmRemote();
+        uiState.drillId = source.id;
+        uiState.drillTab = "builtin";
+        await drillEditor.openBuiltin(source, uiState.level, builtinPreferences[source.id]);
+        dialog.close();
+        await render("train");
+        return;
+      }
       let drill = source;
-      if (builtin || !edit) drill = builtin ? await customDrillService.copyBuiltin(source, uiState.group) : await customDrillService.duplicate(id, uiState.group);
+      if (builtin || !edit) drill = builtin ? await customDrillService.copyBuiltin({ ...source, random: randomOrderFor(source) }, uiState.group) : await customDrillService.duplicate(id, uiState.group);
       uiState.drillId = drill.id; uiState.group = drill.group; uiState.drillTab = "custom";
       await refreshCustomCache(); dialog.close(); await render("train");
       if (edit) await drillEditor.open(drill.id, uiState.level);
@@ -1211,7 +1271,7 @@ function bindRouteActions(route) {
       });
     });
     document.querySelector("[data-builtin-order]:not(:disabled)")?.addEventListener("click", async () => {
-      const drill = getBuiltinDrill(uiState.drillId);
+      const drill = effectiveBuiltin(getBuiltinDrill(uiState.drillId));
       if (!drill) return;
       const next = !randomOrderFor(drill);
       builtinPreferences = await builtinPreferencesService.setRandom(drill, uiState.level, next);
@@ -1219,15 +1279,16 @@ function bindRouteActions(route) {
       await render("train");
     });
     document.querySelector("[data-builtin-reset]:not(:disabled)")?.addEventListener("click", async () => {
-      if (!globalThis.confirm("Reset built-in playback settings for every drill and level? Custom drills will not change.")) return;
+      if (!await confirmAction("Restore original built-in programs and playback settings for every drill and level? Custom drills will not change.", { title: "Restore built-in drills", confirmLabel: "Restore" })) return;
       builtinPreferences = await builtinPreferencesService.reset();
+      builtinProgramEdits = {};
       builtinMessage = "Built-in playback settings restored. Custom drills were not changed.";
       await render("train");
     });
     document.querySelectorAll("[data-ui-mode]:not(:disabled)").forEach((button) => button.addEventListener("click", () => {
       uiState.mode = button.dataset.uiMode;
       uiState.amount = uiState.mode === "time" ? 60 : 10;
-      if (uiState.mode === "music" && !uiState.playlistId && uiState.quickTrackIds.length === 0) uiState.playlistId = playlistCache[0]?.id ?? null;
+      if (uiState.mode === "music" && !uiState.playlistId && uiState.quickTrackIds.length === 0) uiState.playlistId = playlistCache.find(playlist => playlist.items.length)?.id ?? null;
       if (uiState.mode === "msync" && !uiState.msyncTrackId) uiState.msyncTrackId = trackCache.find((track) => track.msyncAttachmentId)?.id ?? null;
       musicMessage = "";
       msyncMessage = "";
@@ -1390,7 +1451,7 @@ function bindRouteActions(route) {
         const checked = await msyncService.validateFile(file, form.get("trackId"));
         let accepted = false;
         if (checked.validation.valid && checked.validation.warnings.length) {
-          accepted = globalThis.confirm(`MSYNC warnings:\n${checked.validation.warnings.map(w => w.message).join("\n")}\nAttach anyway?`);
+          accepted = await confirmAction(`MSYNC warnings:\n${checked.validation.warnings.map(w => w.message).join("\n")}\nAttach anyway?`);
           if (!accepted) { msyncIssues = checked.validation.issues; msyncMessage = "Not attached: warnings were not accepted."; await render("msync"); return; }
         }
         const result = await msyncService.attach(file, form.get("trackId"), { acceptWarnings:accepted });
@@ -1418,7 +1479,7 @@ function bindRouteActions(route) {
     }));
     document.querySelectorAll("[data-msync-remove]").forEach((button) => button.addEventListener("click", async () => {
       const track = trackCache.find((item) => item.id === button.dataset.msyncRemove);
-      if (!track || !globalThis.confirm(`Remove the MSYNC timeline from “${track.displayName}”? The audio will remain stored.`)) return;
+      if (!track || !await confirmAction(`Remove the MSYNC timeline from “${track.displayName}”? The audio will remain stored.`, { title: "Remove MSYNC timeline", confirmLabel: "Remove", danger: true })) return;
       await msyncService.remove(track.id);
       msyncIssues = [];
       msyncMessage = "MSYNC timeline removed; audio remains stored.";
@@ -1440,7 +1501,7 @@ function bindRouteActions(route) {
       try {
         if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
         await navigator.clipboard.writeText(track.sha256); musicMessage = "Audio SHA-256 copied.";
-      } catch { window.prompt("Copy audio SHA-256:", track.sha256); }
+      } catch { await showCopyValue("Copy audio SHA-256", track.sha256); }
       await render("music");
     }));
     document.querySelectorAll("[data-quick-track]").forEach((input) => input.addEventListener("change", () => {
@@ -1471,7 +1532,7 @@ function bindRouteActions(route) {
     }));
     document.querySelectorAll("[data-track-delete]").forEach((button) => button.addEventListener("click", async () => {
       const track = trackCache.find((item) => item.id === button.dataset.trackDelete);
-      if (!track || !globalThis.confirm(`Delete “${track.displayName}” from this device?`)) return;
+      if (!track || !await confirmAction(`Delete “${track.displayName}” from this device?`, { title: "Delete audio", confirmLabel: "Delete", danger: true })) return;
       try { await musicLibrary.deleteTrack(track.id); uiState.quickTrackIds = uiState.quickTrackIds.filter((id) => id !== track.id); musicMessage = "Track deleted."; }
       catch (error) { musicMessage = error.message; }
       await render("music");
@@ -1514,7 +1575,7 @@ function bindRouteActions(route) {
     }));
     document.querySelectorAll("[data-playlist-delete]").forEach((button) => button.addEventListener("click", async () => {
       const playlist = playlistCache.find((item) => item.id === button.dataset.playlistDelete);
-      if (!playlist || !globalThis.confirm(`Delete playlist “${playlist.name}”? Audio tracks will remain stored.`)) return;
+      if (!playlist || !await confirmAction(`Delete playlist “${playlist.name}”? Audio tracks will remain stored.`, { title: "Delete playlist", confirmLabel: "Delete", danger: true })) return;
       await musicLibrary.deletePlaylist(playlist.id);
       if (uiState.playlistId === playlist.id) uiState.playlistId = null;
       musicMessage = "Playlist deleted.";
@@ -1830,7 +1891,7 @@ async function finishDrillDeletion(id) {
 
 async function confirmDrillDeletion(id, button, fromDialog = false) {
   const drill = customCache.find((entry) => entry.id === id);
-  if (!drill || !globalThis.confirm(`Delete “${drill.name}”? This cannot be undone.`)) return;
+  if (!drill || !await confirmAction(`Delete “${drill.name}”? This cannot be undone.`, { title: "Delete drill", confirmLabel: "Delete", danger: true })) return;
   button.disabled = true;
   try {
     await customDrillService.delete(id);

@@ -1,10 +1,14 @@
 # Nova Prime project handover
 
-## Mission 1 tablet editor
+## Tablet Mode beta handover · 2026-11-30
 
-Version `0.19.4-mission-1-tablet.6` brings the tablet editor to the current Trainer-parity baseline. The menu preference defaults to off and persists per browser. The landscape workspace shares the same editor draft, selection and save path as the default layout. The tablet layout prioritizes the full horizontal table and uses larger tray, robot-position, and parameter touch targets at the 1280 × 800 reference viewport. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode).
-
-The 1280 × 800 check is browser emulation. Physical Android touch and Bluetooth testing remain pending. This increment preserves the Plus/Trainer execution selection and MSYNC logic. Calibration remains separate. The locally verified Android bundle is `nova-prime-0.19.4-mission-1-tablet.6-release.zip`.
+- **Source checkpoint**. The tested code is `794b965` on local `feat/mission-1-tablet-editor`. Reviewed GitHub main before publication was `5520e56` (.14). This handover accompanies the .16 source update. Existing worktrees and browser-profile directories were preserved.
+- **Training Mode**. The tablet dashboard places Session Setup and the drill library on the left and tracks, playlists, and validated MSYNC on the right. A track and playlist cannot both be selected as the current Music source. Playlist editing can save an empty playlist, which is unavailable for playback until tracks are added.
+- **Visual Ball Editor**. The tablet workspace is tuned for the Galaxy Tab A 1280 × 800 browser viewport. New drills start as drafts, and Save Program As creates a separate drill. Built-in program edits remain local and Restore clears all built-in edits and order preferences. Built-in MSYNC references continue using catalog programs. See the [editor guide](INTERACTIVE_EDITOR.md) and [custom drills](CUSTOM_DRILLS.md).
+- **Appearance**. Confirmation dialogs and clipboard fallback follow Light, Dark, Court, or Auto like other in-app dialogs. System file pickers retain device appearance. Live and physical-test preflight requirements still apply.
+- **Verified locally**. `npm test` passed all 241 tests. Browser checks covered the 1280 × 800 training and editor layouts, direct built-in editing across reload and Restore, playlist add, clear, delete and cancel, and dialog surfaces, text, controls, and backdrops across all four themes. The build/module graph and ZIP integrity checks passed for all 73 files.
+- **Recover the candidate**. Obtain `nova-prime-0.19.4-mission-1-tablet.16-release.zip` from the local tablet worktree, or rebuild from the matching .16 GitHub main revision using `npm run build`, `npm run verify`, and `npm run package:release -- 0.19.4-mission-1-tablet.16`. Local ZIP SHA-256 is `8A4DC3E765132CCA389D2C79BA2E5FEAA30BC19601EA88B727353BF47CDF9CBC`. The ZIP is a local artifact.
+- **Resume**. Install using the [Android guide](ANDROID_INSTALL.md) and test on the same loopback origin. Record the actual device, browser, build, and touch results in the [run sheet](PHYSICAL_TEST_RUN.md). Hosted deployment, physical tablet touch, Calibration, and live MSYNC verification remain pending. No robot was operated during this work.
 
 ## Trainer parity branch · 2026-11-28
 

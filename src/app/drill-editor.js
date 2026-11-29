@@ -1,3 +1,4 @@
+import { confirmAction } from "./themed-dialog.js";
 import { createMsyncInlineBlock, createMsyncReference } from "../domain/msync/inline-export.js";
 import { createBall, createStep, DRILL_STEP_LIMIT, isServeBall, spinLimitForSpeed } from "../domain/drills/schema.js";
 import { fitBallToTarget, previewCalibratedBall, previewPosition, TABLE_DIMENSIONS, tablePointFromPosition } from "../domain/drills/preview.js";
@@ -103,7 +104,7 @@ function positionIcon(position) {
   return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M3 13.5h18"/><circle cx="${x}" cy="6" r="2.6" fill="currentColor"/></svg>`;
 }
 
-export function createDrillEditor({ dialog, root, service, getCalibration = async () => null, isTabletMode = () => false, onSaved, onExport, onDeleted }) {
+export function createDrillEditor({ dialog, root, service, getCalibration = async () => null, isTabletMode = () => false, onSaved, onExport, onDeleted, saveBuiltin, getCustomGroup = () => "A" }) {
   let stored = null;
   let draft = null;
   let level = 1;
@@ -120,6 +121,10 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   let toast = "";
   let toastTimer;
   let writing = false;
+  let builtinOrders;
+  let editedOrders;
+  const editingBuiltin = () => stored?.source === "builtin";
+  const editableSavedDrill = () => !!stored && !editingBuiltin();
   const placementProfile = () => calibration?.physicsModel && draft.robotPosition !== "middle" ? null : calibration;
   const ballPreview = (ball) => previewCalibratedBall(ball, draft.robotPosition, calibration);
 
@@ -356,12 +361,12 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     root.innerHTML = `
       <div class="editor-shell ${tabletMode ? "editor-shell-tablet" : ""} ${!tabletMode && program && editorTab === "placement" ? "editor-shell-placement" : ""}">
         <header class="editor-header">${tabletMode ? `
-          <h2 class="tablet-drill-title"><button class="eyebrow" type="button" data-editor-rename aria-label="Rename drill: ${escapeHtml(draft.name)}" title="Hold to rename drill">${escapeHtml(draft.name)}</button></h2>` : `<span class="eyebrow">VDrill Editor</span><h2>${escapeHtml(draft.name)}</h2>`}
-        <button class="icon-button" type="button" data-editor-close aria-label="Close visual drill editor" title="${tabletMode && stored ? "Close · hold to delete drill" : "Close"}">${tabletMode ? editorIcon("cancel") : "×"}</button>
+          <h2 class="tablet-drill-title">${editingBuiltin() ? `<span class="eyebrow">${escapeHtml(draft.name)}</span>` : `<button class="eyebrow" type="button" data-editor-rename aria-label="Rename drill: ${escapeHtml(draft.name)}" title="Hold to rename drill">${escapeHtml(draft.name)}</button>`}</h2>` : `<span class="eyebrow">VDrill Editor</span><h2>${escapeHtml(draft.name)}</h2>`}
+        <button class="icon-button" type="button" data-editor-close aria-label="Close visual drill editor" title="${tabletMode && editableSavedDrill() ? "Close · hold to delete drill" : "Close"}">${tabletMode ? editorIcon("cancel") : "×"}</button>
         <div class="editor-msync-actions" role="group" aria-label="${tabletMode ? "Copy and export actions" : "MSYNC copy actions"}">
           <button type="button" data-msync-copy="inline" title="Copy as MSYNC Inline · current level" aria-label="Copy as MSYNC Inline" ${program ? "" : "disabled"}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M17 2l5 5-10 10-5 1 1-5z"/></svg></button>
-          <button type="button" data-msync-copy="reference" title="Copy MSYNC Reference · saved drill ID" aria-label="Copy MSYNC Reference" ${stored ? "" : "disabled"}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
-          ${tabletMode ? `<button class="editor-icon-action" type="button" data-editor-export aria-label="Export drill" title="Export saved drill" ${stored ? "" : "disabled"}>${editorIcon("export")}</button>` : ""}
+          <button type="button" data-msync-copy="reference" title="Copy MSYNC Reference · saved drill ID" aria-label="Copy MSYNC Reference" ${editableSavedDrill() ? "" : "disabled"}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+          ${tabletMode ? `<button class="editor-icon-action" type="button" data-editor-export aria-label="Export drill" title="Export saved drill" ${editableSavedDrill() ? "" : "disabled"}>${editorIcon("export")}</button>` : ""}
         </div></header>
         <div class="editor-navigation">${tabletMode ? "" : `<div class="editor-view-tabs" role="tablist" aria-label="Editor view">${["placement", "parameters"].map(tab => `<button type="button" role="tab" id="editor-tab-${tab}" aria-controls="editor-view-${tab}" aria-selected="${editorTab === tab}" tabindex="${editorTab === tab ? 0 : -1}" data-editor-tab="${tab}">${tab === "placement" ? "Placement" : "Parameters"}</button>`).join("")}</div>`}
           <span data-msync-copy-status role="status">${escapeHtml(copyMessage)}</span>
@@ -585,8 +590,9 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   function saveProgramAs() {
     openNameDialog("Save Program As", `${draft.name.slice(0, 35)} copy`, "Save as", async name => {
       const changes = { name, programs: draft.programs, random: draft.random, robotPosition: draft.robotPosition };
-      const saved = stored ? await service.saveEditorAs(stored.id, changes)
-        : await service.create({ ...changes, group: draft.group });
+      const saved = editingBuiltin()
+        ? await service.copyBuiltin({ ...draft, ...changes }, getCustomGroup(), name)
+        : stored ? await service.saveEditorAs(stored.id, changes) : await service.create({ ...changes, group: draft.group });
       return async () => {
         dirty = false;
         dialog.close();
@@ -596,7 +602,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   }
 
   async function deleteDrill() {
-    if (!stored || writing || !globalThis.confirm(`Delete “${stored.name}”? This deletes the drill and discards any unsaved changes.`)) return;
+    if (!editableSavedDrill() || writing || !await confirmAction(`Delete “${stored.name}”? This deletes the drill and discards any unsaved changes.`, { title: "Delete drill", confirmLabel: "Delete", danger: true })) return;
     writing = true;
     try {
       await service.delete(stored.id);
@@ -608,11 +614,11 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     } finally { writing = false; }
   }
 
-  function requestClose() {
+  async function requestClose() {
     if (writing) return;
     if (!dirty) { dialog.close(); return; }
     if (!tabletMode) {
-      if (globalThis.confirm("Close the visual editor without saving your changes?")) {
+      if (await confirmAction("Close the visual editor without saving your changes?", { title: "Unsaved changes", confirmLabel: "Discard", danger: true })) {
         dirty = false;
         dialog.close();
       }
@@ -706,7 +712,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       if (copyFallback && fallback) { fallback.focus(); fallback.select(); }
     }));
     root.querySelector("[data-editor-export]")?.addEventListener("click", async () => {
-      if (!stored) return;
+      if (!editableSavedDrill()) return;
       const id = stored.id;
       try {
         await onExport?.(id);
@@ -719,30 +725,31 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     if (tabletMode) {
       const title = root.querySelector("[data-editor-rename]");
       if (title) bindHold(title, renameDrill, event => { if (!event.detail) renameDrill(); });
-      if (closeButton && stored) bindHold(closeButton, deleteDrill, requestClose);
+      if (closeButton && editableSavedDrill()) bindHold(closeButton, deleteDrill, requestClose);
       else closeButton?.addEventListener("click", requestClose);
       root.querySelector("[data-editor-save-as]")?.addEventListener("click", saveProgramAs);
     } else {
       closeButton?.addEventListener("click", requestClose);
     }
     root.querySelector("[data-editor-cancel]")?.addEventListener("click", requestClose);
-    root.querySelectorAll("[data-editor-level]").forEach((button) => button.addEventListener("click", () => { level = Number(button.dataset.editorLevel); setActiveFromProgram(); render(); }));
+    root.querySelectorAll("[data-editor-level]").forEach((button) => button.addEventListener("click", () => { level = Number(button.dataset.editorLevel); if (editingBuiltin()) draft.random = editedOrders[level] ?? builtinOrders[level] ?? stored.random; setActiveFromProgram(); render(); }));
     root.querySelector("[data-editor-random]")?.addEventListener("click", () => {
       draft.random = !draft.random;
+      if (editingBuiltin()) editedOrders[level] = draft.random;
       markDirty();
       render();
       root.querySelector("[data-editor-random]")?.focus?.();
     });
     root.querySelectorAll("[data-robot-position]").forEach((button) => button.addEventListener("click", () => { draft.robotPosition = button.dataset.robotPosition; requestedPositions = new WeakMap(); markDirty(); render(); }));
     root.querySelector("[data-editor-create-level]")?.addEventListener("click", (event) => { draft.programs[level] = programCopy(draft.programs[Number(event.currentTarget.dataset.editorCreateLevel)]); markDirty(); setActiveFromProgram(); render(); });
-    root.querySelector("[data-editor-copy-level]")?.addEventListener("click", (event) => {
+    root.querySelector("[data-editor-copy-level]")?.addEventListener("click", async (event) => {
       const sourceLevel = Number(event.currentTarget.dataset.editorCopyLevel);
-      if (!globalThis.confirm(`Replace Level ${level} with a copy of Level ${sourceLevel}?`)) return;
+      if (!await confirmAction(`Replace Level ${level} with a copy of Level ${sourceLevel}?`, { title: "Copy level", confirmLabel: "Replace" })) return;
       draft.programs[level] = programCopy(draft.programs[sourceLevel]);
       markDirty(); setActiveFromProgram(); render();
     });
-    root.querySelector("[data-editor-clear-level]")?.addEventListener("click", () => {
-      if (!globalThis.confirm(`Clear the Level ${level} program?`)) return;
+    root.querySelector("[data-editor-clear-level]")?.addEventListener("click", async () => {
+      if (!await confirmAction(`Clear the Level ${level} program?`, { title: "Clear level", confirmLabel: "Clear", danger: true })) return;
       draft.programs[level] = null;
       markDirty(); setActiveFromProgram(); render();
     });
@@ -928,8 +935,9 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       if (label) label.textContent = "Saving…";
       try {
         const changes = { programs: draft.programs, random: draft.random, robotPosition: draft.robotPosition };
-        const saved = stored
-          ? await service.saveEditor(stored.id, { ...changes, name: draft.name === stored.name ? undefined : draft.name })
+        const saved = editingBuiltin()
+          ? await saveBuiltin(stored, { ...changes, randomByLevel: editedOrders })
+          : stored ? await service.saveEditor(stored.id, { ...changes, name: draft.name === stored.name ? undefined : draft.name })
           : await service.create({ ...changes, name: draft.name, group: draft.group });
         stored = saved; draft = clone(saved); dirty = false; dialog.close(); await onSaved?.(saved);
       } catch (error) {
@@ -943,13 +951,16 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   dialog.addEventListener("close", clearToast);
   dialog.addEventListener("cancel", (event) => { event.preventDefault(); requestClose(); });
 
-  async function openDraft(programDraft, savedDrill, initialLevel) {
+  async function openDraft(programDraft, savedDrill, initialLevel, randomByLevel = {}) {
     const profile = await getCalibration();
     tabletMode = isTabletMode();
     stored = savedDrill;
     draft = programDraft;
     calibration = profile;
     level = initialLevel;
+    builtinOrders = randomByLevel;
+    editedOrders = {};
+    if (editingBuiltin()) draft.random = builtinOrders[level] ?? stored.random;
     requestedPositions = new WeakMap();
     bulkEditing = false;
     copyMessage = "";
@@ -967,6 +978,9 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       const savedDrill = await service.get(id);
       if (!savedDrill) throw new Error("Custom drill was not found");
       await openDraft(clone(savedDrill), savedDrill, initialLevel);
+    },
+    async openBuiltin(drill, initialLevel, randomByLevel) {
+      await openDraft(clone(drill), drill, initialLevel, randomByLevel);
     },
     async openNew(details) {
       await openDraft(service.newEditorDraft(details), null, 1);

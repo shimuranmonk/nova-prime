@@ -1,8 +1,10 @@
 # Current verification status
 
-## Current Android candidate · 2026-11-27
+## Current Android candidate · 2026-11-30
 
-**LIVE TRAINING BETA — Calibration and MSYNC PENDING.** The complete physical release gate remains open. Layout Test .9 at `61c239d` is a verified software package. No live robot test was performed for the editor and remote increments. The final Android UI retest, a keyboard-style remote check, adaptive Calibration, and physical MSYNC controls/timing are pending. Historical device results below apply to the builds named in their individual entries.
+**Live training beta. Physical verification remains open.** Version `0.19.4-mission-1-tablet.16` passed local automated, browser, build, and ZIP checks. See the [handover](HANDOVER.md#tablet-mode-beta-handover--2026-11-30) for source and package identity. The Galaxy Tab A check used a 1280 × 800 emulated browser viewport. No live robot was used for this candidate.
+
+Pending on device are the tablet touch workflow, keyboard-style remote check, adaptive Calibration, and physical MSYNC controls and timing. Historical device results below apply to the builds named in their entries.
 
 ## Android status before adaptive Calibration
 

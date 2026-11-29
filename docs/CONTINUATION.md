@@ -1,9 +1,13 @@
 # Nova Prime continuation memory
 
-## Mission 1 tablet editor
+## Current checkpoint · 2026-11-30 · Tablet Mode beta
 
-- Version `0.19.4-mission-1-tablet.6` adds a persistent manual Tablet Mode switch and a shared Visual Ball Editor tuned for the Galaxy Tab A 1280 × 800 landscape browser viewport. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode) and [handover](HANDOVER.md#mission-1-tablet-editor).
-- Android touch and physical robot verification remain pending. Continue physical validation with the tablet candidate before drawing conclusions about hardware behavior.
+- **Candidate** `0.19.4-mission-1-tablet.16`. This checkpoint records the tested local code at `794b965` and the GitHub main baseline `5520e56`. Match the checked-out version to this entry before using its results.
+- **Implemented** Tablet Mode Training Mode dashboard, Visual Ball Editor, built-in drill editing and restore, playlist editing, and app dialogs that follow Appearance. See the [handover](HANDOVER.md#tablet-mode-beta-handover--2026-11-30) and [editor guide](INTERACTIVE_EDITOR.md#tablet-mode).
+- **Verified locally** 241 automated tests, browser checks for the tablet workflows and dialog themes, and the 73-file Android ZIP. Browser checks are software evidence.
+- **First action** Install the .16 ZIP on the Galaxy Tab A at the existing local origin. Confirm touch editing, saving a built-in drill and restoring it, editing a playlist through empty and back, and reviewing a confirmation in Dark and Court. Record device and build in the [verification run sheet](PHYSICAL_TEST_RUN.md). Physical Calibration, MSYNC, and robot checks remain open.
+
+## Earlier checkpoints
 
 ## Trainer parity branch · 2026-11-28
 
