@@ -18,7 +18,7 @@ dist = root / dist_name
 meta = json.loads((dist / "build-meta.json").read_text(encoding="utf-8"))
 if meta.get("version") != version:
     raise SystemExit(f"Build version {meta.get('version')} does not match requested version {version}")
-required = ["index.html", "THIRD_PARTY_NOTICES.md", "build-meta.json", "src/app/bootstrap.js", "src/app/feature-flags.js"]
+required = ["index.html", "manifest.json", "src/assets/icons/nova-prime-192.png", "src/assets/icons/nova-prime-512.png", "THIRD_PARTY_NOTICES.md", "build-meta.json", "src/app/bootstrap.js", "src/app/feature-flags.js"]
 for name in required:
     if not (dist / name).is_file():
         raise SystemExit(f"Required production file missing: {name}")

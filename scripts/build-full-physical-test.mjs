@@ -19,7 +19,7 @@ await cp(path.join(root, "src"), path.join(output, "src"), { recursive: true });
 await copyDistributionNotices(root, output);
 const html = (await readFile(path.join(root, "index.html"), "utf8"))
   .replace('type="module" src="./src/app/bootstrap.js"', 'type="module" src="./src/app/full-physical-test-bootstrap.js"')
-  .replace('<link rel="stylesheet" href="./src/styles/live-robot-controls.css">', '<link rel="stylesheet" href="./src/styles/live-robot-controls.css">');
+  .replace(/^\s*<link rel="manifest" href="\.\/manifest\.json">/m, "");
 if (html === (await readFile(path.join(root, "index.html"), "utf8"))) throw new Error("Could not set the isolated test entry point");
 await writeFile(path.join(output, "index.html"), html, "utf8");
 await writeFile(path.join(output, ".nojekyll"), "", "utf8");

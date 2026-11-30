@@ -14,6 +14,7 @@ export const CONTENT_TYPES = Object.freeze({
   ".mjs": "text/javascript; charset=utf-8",
   ".mp3": "audio/mpeg",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
   ".wav": "audio/wav",
 });
 

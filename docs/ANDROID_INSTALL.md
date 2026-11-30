@@ -10,6 +10,12 @@ The release ZIP is a ready-to-serve application bundle. Installation needs an An
 4. In the phone or tablet browser, open `http://127.0.0.1:8080/`. Optionally add the page to the home screen.
 5. Confirm Nova Prime opens and your server reports JavaScript modules as a JavaScript MIME type.
 
+## Install as an app in Chrome
+
+In Chrome, open the same Prime URL you already use. Open the three-dot menu, choose **Install and create shortcut**, then select **Install as app** (Chrome may label this **Install**). Launch Prime from the new home-screen icon to open it in standalone mode. Keep the local HTTP server running for loopback installations. Use the same Chrome profile, hostname, and port to retain access to local drills. The standalone launch removes the browser address bar. Android may still display system bars.
+
+If Chrome only offers a link, check that Prime shows build `.26` or later and that `manifest.json` and the icon files are served by the same local server.
+
 ## Offline use
 
 The app files, modules, styles, license, and notices are served from the same device. Once the ZIP is downloaded and extracted, normal app use needs no internet or Wi-Fi. Keep the HTTP server app running while using Nova Prime. Online-only services and fetching a newer release still need internet.

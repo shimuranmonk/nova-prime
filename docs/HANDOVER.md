@@ -1,5 +1,15 @@
 # Nova Prime project handover
 
+## Standalone Android installation
+
+Build `0.19.4-mission-1-tablet.26` packages a relative web app manifest and 192/512 px launcher icons. It requests standalone display from the existing URL. Local-server operation and storage remain tied to that origin. See the [Android guide](ANDROID_INSTALL.md#install-as-an-app-in-chrome). Actual installation and address-bar behavior on Galaxy Tab A remain open.
+
+The candidate was built from the tested standalone branch `ecf992a` on main baseline `66a5e33`. All 251 Node tests and 33 Chromium tests passed, including Chrome’s manifest installability checks. The 78-file ZIP passed integrity checks.
+
+- Archive `nova-prime-0.19.4-mission-1-tablet.26-release.zip`
+- SHA-256 `26CD4E23A203789495788523E3A05554DC37922B31C00E2CE688D0FABBF6B1B7`
+- Before release, confirm the installation checklist in the [physical test run sheet](PHYSICAL_TEST_RUN.md#standalone-installation-release-check).
+
 ## Tablet editor build .25
 
 Build `0.19.4-mission-1-tablet.25` includes the repositioned placement readout, player-side grid, editable sliders, side-by-side BPM and Reps, and touch drag reordering. The tank marker matches the tablet toolbar buttons at 48 × 48 CSS pixels at 1280 × 800. Middle remains available while the side-position buttons are disabled.

@@ -1,8 +1,19 @@
 # Current verification status
 
+## Standalone installation release check
+
+Chromium found no installability errors on loopback. The following device checks are pending on the Galaxy Tab A:
+
+- [ ] From the existing Prime URL, confirm Chrome offers Install as app.
+- [ ] Open Prime from its home-screen icon and confirm Chrome's address bar is absent.
+- [ ] Confirm Training Mode and the Visual Ball Editor fit in landscape.
+- [ ] Confirm existing My Drills groups are available, then create and save a drill and verify its card appears without refreshing.
+
+During an earlier tablet run, My Drills counts and the save confirmation updated while the card list stayed blank until refresh. The maintainer later reported that the cards appeared normally. The cause remains unknown.
+
 ## Architecture #1b · One week of normal robot use
 
-The current Android candidate carrying #1a is `0.19.4-mission-1-tablet.25`. Record the build displayed in the app when logging results. Record each unexpected result with the date, build, device/browser, training mode, what happened, and diagnostics if available. Include any observed Stop, Pause/Resume, backgrounding, and MSYNC timing cases. Mark cases outside the week's use as pending. Architecture #1a simulated completion checks are tracked separately in [Handover](HANDOVER.md#live-session-verification).
+The current Android candidate carrying #1a is `0.19.4-mission-1-tablet.26`. Record the build displayed in the app when logging results. Record each unexpected result with the date, build, device/browser, training mode, what happened, and diagnostics if available. Include any observed Stop, Pause/Resume, backgrounding, and MSYNC timing cases. Mark cases outside the week's use as pending. Architecture #1a simulated completion checks are tracked separately in [Handover](HANDOVER.md#live-session-verification).
 
 ## Current Android verification · 2026-11-30
 

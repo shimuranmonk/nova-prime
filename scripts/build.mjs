@@ -1,5 +1,5 @@
 import { copyDistributionNotices } from "./distribution-notices.mjs";
-import { access, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,6 +27,7 @@ if (!indexHtml.includes(`<meta name="nova-prime-version" content="${packageJson.
 }
 await writeFile(path.join(output, "index.html"), indexHtml, "utf8");
 await copyDistributionNotices(root, output);
+await copyFile(path.join(root, "manifest.json"), path.join(output, "manifest.json"));
 await cp(path.join(root, "src"), path.join(output, "src"), { recursive: true });
 await writeFile(path.join(output, ".nojekyll"), "", "utf8");
 await writeFile(

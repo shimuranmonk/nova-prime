@@ -1,6 +1,11 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · Tablet editor build .25
+## Current checkpoint · Standalone Android installation
+
+- Main candidate `0.19.4-mission-1-tablet.26` adds Chrome install metadata and standalone launch without the address bar. Keep the current local origin and server. See [Android installation](ANDROID_INSTALL.md#install-as-an-app-in-chrome).
+- 251 Node tests and 33 Chromium tests passed. The 78-file Android ZIP verified. Before release, confirm app installation, address-bar-free launch, layout fit, and existing drills on the Galaxy Tab A. #1b remains open.
+
+## Tablet editor build .25
 
 - Build `0.19.4-mission-1-tablet.25` includes the player-side grid, inline slider values, BPM and Reps side by side, and drag reordering. The tank origin marker matches the Grid and Spin buttons at the Galaxy Tab A viewport. Middle is the available robot-position control.
 - Chromium verified the editor at 1280 × 800. Physical Galaxy Tab A verification and #1b remain open. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode) and the [handover](HANDOVER.md#tablet-editor-build-25).

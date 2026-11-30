@@ -23,6 +23,22 @@ for (const icon of ["robot-connect.svg", "robot-disconnect.svg"]) {
   const svg = await readFile(path.join(dist, "src", "assets", "icons", icon), "utf8");
   if (!svg.includes('xmlns="http://www.w3.org/2000/svg"')) throw new Error(`Invalid packaged icon: ${icon}`);
 }
+if (!html.includes('<link rel="manifest" href="./manifest.json">')) throw new Error("Built app is missing the install manifest link");
+const manifest = JSON.parse(await readFile(path.join(dist, "manifest.json"), "utf8"));
+if (!manifest.name || manifest.display !== "standalone" || manifest.start_url !== "./" || manifest.scope !== "./") {
+  throw new Error("Install manifest must launch Prime in standalone mode from its own directory");
+}
+for (const size of [192, 512]) {
+  const iconPath = `./src/assets/icons/nova-prime-${size}.png`;
+  if (!manifest.icons?.some(icon => icon.src === iconPath && icon.sizes === `${size}x${size}` && icon.type === "image/png")) {
+    throw new Error(`Install manifest is missing its ${size}px PNG`);
+  }
+  const png = await readFile(path.join(dist, iconPath));
+  if (png.length < 24 || png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+      png.readUInt32BE(16) !== size || png.readUInt32BE(20) !== size) {
+    throw new Error(`Invalid install icon: ${iconPath}`);
+  }
+}
 await access(path.join(dist, "build-meta.json"));
 await verifyDistributionNotices(root, dist);
 
