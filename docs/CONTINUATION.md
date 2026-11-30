@@ -1,9 +1,10 @@
 # Nova Prime continuation memory
 
-## Review branch · Browser regression CI
+## Current checkpoint · Live session verification
 
-- Architecture item #2 is on `feature/browser-regression-ci`, based on main `4fb1bc5`. GitHub Actions runs the focused Chromium checks at 390 × 844 and 1280 × 800. See the [handover](HANDOVER.md#browser-regression-ci).
-- Architecture item #1 remains open. The maintainer plans one week of normal use with the physical robot. Record observations in the [physical test run sheet](PHYSICAL_TEST_RUN.md) separately from browser results.
+- **#1a · Simulated live-session verification.** The verified change from `32fa89e` is integrated onto main baseline `a72e0d6`. Build `0.19.4-mission-1-tablet.19` tests early completion for Plus and Trainer and delayed notifications during Pause and a pending Resume. It retains an early notification until the initial drill write succeeds.
+- **#1b · Physical verification.** The maintainer plans one week of normal robot use. Record results and any incidents in the [physical test run sheet](PHYSICAL_TEST_RUN.md). An untagged late DONE after the Resume write has succeeded cannot be attributed by the app.
+- **#2 · Browser regression CI.** Merged into main at `a72e0d6`. Both GitHub Actions jobs passed on the review branch. See the [handover](HANDOVER.md#browser-regression-ci).
 
 ## Main checkpoint · Architecture items #3 and #4
 

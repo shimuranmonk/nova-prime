@@ -1,5 +1,10 @@
 # Nova Prime project handover
 
+## Live session verification
+
+- **#1a** Main integrates verified change `32fa89e` onto baseline `a72e0d6` as build `0.19.4-mission-1-tablet.19`. The verified Android archive is `nova-prime-0.19.4-mission-1-tablet.19-release.zip`. Simulated Bluetooth drives the production live runtime. Early DONE waits for a successful initial drill write. Duplicate signals while the write is pending count once. Signals during Pause and an unaccepted Resume write are ignored. All 14 Chromium checks and 251 Node tests passed, and the production build verified. The firmware protocol is unchanged.
+- **#1b** The maintainer will observe the robot during one week of normal use. Record build, device, mode, observed behavior, and diagnostics as available. Stop, Pause/Resume, backgrounding and MSYNC timing remain physical checks. DONE has no command ID, so a late signal after a successful Resume write remains indistinguishable from a fresh one.
+
 ## Browser regression CI
 
 - Architecture item #2 adds a separate Chromium job to the existing GitHub Actions workflow. It runs on pull requests and the workflow's existing branch filters. Failed browser runs retain screenshots and traces.

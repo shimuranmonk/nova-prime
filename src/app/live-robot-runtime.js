@@ -84,7 +84,6 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
     calibrationShot?.resolve("cancelled");
   };
   const assertPreparation = (generation) => { if (generation !== preparationGeneration || !connection.ready || document.visibilityState === "hidden") throw new Error("LIVE_START_CANCELLED"); };
-  const finiteCompletions = [];
   let idleTimer = null;
   let completionTimer = null;
   let nextCycleTimer = null;
@@ -293,7 +292,6 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
   }
   async function sendStopAndReset() {
     clearCompletionDeadline();
-    finiteCompletions.length = 0;
     if (!connection.ready) throw new Error("ROBOT_DISCONNECTED_STOP_UNVERIFIED");
     const result = await priorityStop({ force: true });
     if (result.status !== "SENT") throw new Error("PRIORITY_STOP_NOT_CONFIRMED");
@@ -464,19 +462,27 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
     }
     const packet = context.packet;
     void (async () => {
+      const completion = context.mode === "reps" ? { received: false } : null;
+      context.pendingCompletion = completion;
+      let epoch = executor.epoch;
       try {
-        const result = await executor.start(packet);
-        if (runContext !== context || context.failed || context.completing) return;
+        const writing = executor.start(packet);
+        epoch = executor.epoch;
+        const result = await writing;
+        if (!isRunningContext(context) || executor.epoch !== epoch) return;
         if (result.status !== "SENT") throw new Error("ROBOT_PACKET_NOT_SENT");
         if (context.mode !== "music") armCompletionDeadline(context, packet);
         if (context.mode === "reps") {
           context.awaitingDone = true;
-          finiteCompletions.push(countPacketBalls(packet, snapshot.spec.repetitions));
+          context.completedPacketBalls = countPacketBalls(packet, snapshot.spec.repetitions);
         }
         bridge.controller.noteDispatched(countPacketBalls(packet, context.mode === "reps" ? snapshot.spec.repetitions : 1));
         log("executor.session_sent", context.mode);
+        if (completion?.received) acceptCompletion(context);
       } catch (error) {
-        if (runContext === context && !context.completing) await failLiveSession(error.message || "LIVE_COMMAND_FAILED");
+        if (isRunningContext(context) && executor.epoch === epoch) await failLiveSession(error.message || "LIVE_COMMAND_FAILED");
+      } finally {
+        if (context.pendingCompletion === completion) context.pendingCompletion = null;
       }
     })();
   }
@@ -503,6 +509,9 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
       return { status: "CANCELLED" };
     }
     let writeEpoch = executor.epoch;
+    // DONE has no packet identity. During Resume, ignore notifications until its write is accepted.
+    const completion = command === "resume" ? null : { received: false };
+    context.pendingCompletion = completion;
     try {
       context.packet ??= encodeDrillPacket(context.program, series.options);
       armCompletionDeadline(context, context.packet);
@@ -514,12 +523,15 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
       context.awaitingDone = true;
       bridge.controller.noteDispatched(countPacketBalls(context.packet));
       log("executor.session_sent", context.mode);
+      if (completion?.received) acceptCompletion(context);
       return result;
     } catch (error) {
       if (isRunningContext(context) && executor.epoch === writeEpoch) {
         await failLiveSession(error.message || "LIVE_COMMAND_FAILED");
       }
       return { status: "FAILED" };
+    } finally {
+      if (context.pendingCompletion === completion) context.pendingCompletion = null;
     }
   }
 
@@ -550,7 +562,7 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
   async function finishLiveSession(context, completedTracks = 0) {
     if (runContext !== context || context.failed || context.completing) return;
     context.completing = true;
-    const completedBalls = context.series?.completedBalls ?? (context.mode === "reps" ? finiteCompletions.shift() : 0);
+    const completedBalls = context.series?.completedBalls ?? (context.mode === "reps" ? context.completedPacketBalls : 0);
     try { await sendStopAndReset(); }
     catch (error) {
       if (runContext === context) {
@@ -579,14 +591,21 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
   }
 
   connection.subscribe((event) => {
-    if (event?.type === "state" && event.snapshot.state === "disconnected") finiteCompletions.length = 0;
     if (event?.type === "done") calibrationShot?.resolve("done");
     const context = runContext;
-    if (event?.type !== "done" || !context?.awaitingDone || executor.state !== "running" ||
-        !isRunningContext(context)) return;
+    if (event?.type !== "done" || !context || executor.state !== "running" || !isRunningContext(context)) return;
+    if (context.pendingCompletion) {
+      context.pendingCompletion.received = true;
+      return;
+    }
+    acceptCompletion(context);
+  });
+
+  function acceptCompletion(context) {
+    if (!context.awaitingDone) return;
     if (context.series) onSeriesCycleDone(context);
     else if (context.mode === "reps") void finishLiveSession(context);
-  });
+  }
 
   async function failLiveSession(code) {
     const context = runContext;
@@ -684,6 +703,7 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
       const generation = preparationGeneration;
       if (context.series && executor.state !== "running") return executor.pause();
       context.awaitingDone = false;
+      context.pendingCompletion = null;
       if (context.series?.deadline != null) {
         context.series.remainingMs = Math.max(0, context.series.deadline - now());
       }
@@ -727,6 +747,7 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
         if (runContext.mode === "msync") bridge.msyncSimulator.resume();
         bridge.controller.resume();
         runContext.sent = true;
+        if (context.mode === "reps") context.completedPacketBalls = countPacketBalls(packet, options.amount);
         if (["reps", "time"].includes(runContext.mode)) { runContext.awaitingDone = runContext.mode === "reps"; armCompletionDeadline(runContext, packet); }
         status.textContent = "Resumed. Verify the robot follows the remaining session.";
       }

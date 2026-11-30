@@ -1,5 +1,9 @@
 # Current verification status
 
+## Architecture #1b · One week of normal robot use
+
+The Android candidate carrying #1a is `0.19.4-mission-1-tablet.19`. Record each unexpected result with the date, build, device/browser, training mode, what happened, and diagnostics if available. Include any observed Stop, Pause/Resume, backgrounding, and MSYNC timing cases. Mark cases outside the week's use as pending. Architecture #1a simulated completion checks are tracked separately in [Handover](HANDOVER.md#live-session-verification).
+
 ## Current Android verification · 2026-11-30
 
 The maintainer reports that Android tests for the P1/P2 candidate appeared all green. The candidate uses the `0.19.4-mission-1-tablet.18` build label. Local checks passed all 250 tests and verified the 73-file Android ZIP. See the [integration handover](HANDOVER.md#p1-and-p2-integration--2026-11-30) for the tested source revision.

@@ -12,7 +12,7 @@ export default defineConfig({
   },
   projects: [
     { name: "phone", testIgnore: "**/training-sources.spec.js", use: { viewport: { width: 390, height: 844 } } },
-    { name: "tablet", use: { viewport: { width: 1280, height: 800 } } },
+    { name: "tablet", testIgnore: "**/live-completion.spec.js", use: { viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {
     command: "node browser-tests/serve.mjs",
