@@ -1279,21 +1279,21 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 }
 .editor-tablet-stage { min-height: 0; container-type: size; }
 #editor-dialog .editor-tablet-stage .table-stage {
-  --table-width: min(100cqw - 138px, (100cqh - 70px) * 1.7967);
+  --table-width: min(100cqw - 138px, (100cqh - 22px) * 1.7967);
   container-type: normal;
   grid-template-columns: 52px var(--table-width) 30px minmax(50px, 1fr);
-  grid-template-rows: 48px calc(var(--table-width) * .55657) 22px;
+  grid-template-rows: calc(var(--table-width) * .55657) 22px;
   align-content: center;
 }
-#editor-dialog .editor-tablet-stage .table-ruler-x { grid-column: 2; grid-row: 3; }
-#editor-dialog .editor-tablet-stage .table-ruler-y { grid-column: 3; grid-row: 2; }
+#editor-dialog .editor-tablet-stage .table-ruler-x { grid-column: 2; grid-row: 2; }
+#editor-dialog .editor-tablet-stage .table-ruler-y { grid-column: 3; grid-row: 1; }
 #editor-dialog .editor-tablet-stage .table-ruler-y .ruler-tick { right: auto; left: 0; }
 #editor-dialog .editor-tablet-stage .table-ruler-y .ruler-tick small { right: auto; left: 9px; }
 #editor-dialog .editor-tablet-stage .coordinate-y { left: 4px; right: auto; }
-#editor-dialog .editor-tablet-stage .placement-height-tools { grid-column: 4; grid-row: 2; justify-self: start; margin-inline-start: 4px; }
+#editor-dialog .editor-tablet-stage .placement-height-tools { grid-column: 4; grid-row: 1; justify-self: start; margin-inline-start: 4px; }
 #editor-dialog .editor-tablet-stage .tablet-robot-tools {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 1;
   place-self: center start;
   margin: 0;
 }
@@ -1308,12 +1308,11 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   border: 1px solid #8d4900;
   pointer-events: none;
 }
-#editor-dialog .editor-tablet-sequence [data-preview-step] { touch-action: pan-y; cursor: grab; }
-.editor-tablet-sequence .tray-dragging { opacity: .65; }
-.editor-tablet-sequence .tray-drop-target { outline: 2px solid var(--ink); outline-offset: -3px; }
+#editor-dialog .editor-tablet-sequence [data-preview-step] { touch-action: none; cursor: grab; }
+.editor-tablet-sequence .tray-dragging { opacity: .55; cursor: grabbing; }
 #editor-dialog .editor-tablet-stage .table-preview {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 1;
   height: 100%;
   aspect-ratio: 2.74 / 1.525;
   background: linear-gradient(to bottom, transparent calc(50% - 1px), #ffffffb8 50%, transparent calc(50% + 1px)), #245b9b;
@@ -1322,12 +1321,10 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .editor-tablet-stage .table-landing-zone { inset: 0 0 0 50%; border-top: 0; }
 .editor-tablet-stage .table-label.player { inset: 7px 8px auto auto; }
 
-.tablet-placement-heading {
-  grid-area: 1 / 1 / 2 / 3;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+.tablet-move-controls { display: flex; gap: 4px; margin-inline-start: auto; }
+#editor-dialog .tablet-move-controls button { padding-inline: 7px; white-space: nowrap; }
+#editor-dialog .editor-tablet-parameters .variant-heading { flex-wrap: wrap; }
+
 #editor-dialog .tablet-robot-tools .editor-icon-action { min-height: 44px; }
 #editor-dialog .tablet-robot-tools svg { width: 24px; height: 24px; }
 #editor-dialog .editor-tablet-sequence .tray-add-ball {
@@ -1390,8 +1387,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
     min-height: 48px;
   }
   #editor-dialog .editor-tablet-stage .table-stage {
-    --table-width: min(100cqw - 138px, (100cqh - 76px) * 1.7967);
-    grid-template-rows: 54px calc(var(--table-width) * .55657) 22px;
+    --table-width: min(100cqw - 138px, (100cqh - 22px) * 1.7967);
   }
   #editor-dialog .editor-tablet-stage .preview-marker {
     width: 30px;
@@ -1467,17 +1463,21 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 }
 #editor-dialog .editor-shell-tablet .editor-header [data-editor-close] { display: grid; place-items: center; padding: 0; }
 #editor-dialog .editor-tablet-sequence .placement-ball-selector button:is(.tray-ball, .tray-serve, .tray-variant) {
-  border-color: var(--ball-color);
+  border-color: var(--ball-ink);
   background: var(--ball-color);
-  color: white;
+  color: var(--ball-ink);
 }
-.editor-tablet-sequence .tray-ball { --ball-color: #a9460a; }
-.editor-tablet-sequence .tray-serve { --ball-color: #7138a3; }
-.editor-tablet-sequence .tray-variant { --ball-color: #126966; }
+.editor-tablet-sequence .tray-ball { --ball-color: #ffdfbf; --ball-ink: #723709; }
+.editor-tablet-sequence .tray-serve { --ball-color: #ecdbff; --ball-ink: #56277b; }
+.editor-tablet-sequence .tray-variant { --ball-color: #d6f4df; --ball-ink: #235a37; }
 #editor-dialog .editor-tablet-sequence .placement-ball-selector button.selected {
   box-shadow: inset 0 0 0 2px white;
   outline: 1px solid var(--ink);
   outline-offset: -1px;
+}
+#editor-dialog .editor-tablet-sequence .placement-ball-selector button.tray-drop-target {
+  outline: 3px dashed var(--ink);
+  outline-offset: -4px;
 }
 #editor-dialog .editor-tablet-parameters [data-bulk-parameters] .primary-button {
   min-height: 44px;

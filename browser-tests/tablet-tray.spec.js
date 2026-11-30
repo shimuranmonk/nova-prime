@@ -19,7 +19,11 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   expect(middle.x + middle.width).toBeLessThan(table.x);
   expect(Math.abs(middle.y + middle.height / 2 - (table.y + table.height / 2))).toBeLessThan(2);
   await expect(editor.locator(".tablet-placement-origin")).toBeVisible();
-  await expect(editor.locator(".ball-panel [data-step-move]")).toHaveCount(0);
+  expect(table.width / table.height).toBeCloseTo(2.74 / 1.525, 1);
+  await expect(editor.locator(".tablet-tray-actions button")).toHaveCount(4);
+  await expect(editor.locator(".tablet-tray-actions [data-step-duplicate]")).toBeVisible();
+  await expect(editor.locator(".tablet-tray-actions [data-step-delete]")).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Move L", exact: true })).toBeVisible();
 
   const tray = editor.locator("[data-placement-picker]");
   await tray.getByRole("button", { name: "Add ball" }).click();
@@ -34,9 +38,19 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   const client = await page.context().newCDPSession(page);
   await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: start.x + start.width / 2, y: start.y + start.height / 2 }] });
   await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: end.x + end.width / 2, y: end.y + end.height / 2 }] });
+  await expect(last).toHaveClass(/tray-drop-target/);
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(firstVariant).toHaveAccessibleName("Ball 3a");
-  await expect(tray.locator(`[data-preview-step="${first}"][data-preview-variant="1"]`)).toHaveAccessibleName("Ball 3b");
-  await editor.getByRole("button", { name: "Move ball left" }).click();
-  await expect(firstVariant).toHaveAccessibleName("Ball 2a");
+  const tileNames = () => tray.locator("[data-preview-step]").evaluateAll(tiles => tiles.map(tile => tile.getAttribute("aria-label")));
+  await expect.poll(tileNames).toEqual(["Ball 2", "Ball 3", "Ball 1a", "Ball 1b"]);
+  await expect(editor.getByRole("status").filter({ hasText: "Ball 1 moved to position 3." })).toBeVisible();
+  await editor.getByRole("button", { name: "Move L", exact: true }).click();
+  await expect.poll(tileNames).toEqual(["Ball 2", "Ball 1a", "Ball 1b", "Ball 3"]);
+
+  await editor.getByRole("button", { name: "Save program", exact: true }).click();
+  await expect(editor).toBeHidden();
+  await page.reload();
+  await page.getByRole("tab", { name: /My drills/ }).click();
+  await page.getByRole("button", { name: "Edit Tray reorder regression" }).click();
+  await page.getByRole("button", { name: "Edit balls" }).click();
+  await expect.poll(tileNames).toEqual(["Ball 2", "Ball 1a", "Ball 1b", "Ball 3"]);
 });
