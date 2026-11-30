@@ -293,11 +293,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       <section class="preview-panel" ${tabletMode ? `aria-label="${placementProfile() ? "Calibrated Placement" : "Estimated Placement"}"` : 'aria-labelledby="preview-title"'}>
         ${tabletMode ? '<div class="editor-tablet-stage">' : heading}
         <div class="table-stage">
-          ${tabletMode ? `<div class="tablet-move-controls" role="group" aria-label="Move ball">
-                <button type="button" class="editor-icon-action" data-step-move="-1" aria-label="Move ball left" title="Move selected ball one position left" ${program.steps[0] === selectedStep ? "disabled" : ""}>${editorIcon("moveLeft")}</button>
-                <button type="button" class="editor-icon-action" data-step-move="1" aria-label="Move ball right" title="Move selected ball one position right" ${program.steps.at(-1) === selectedStep ? "disabled" : ""}>${editorIcon("moveRight")}</button>
-              </div>
-            ${renderRobotPositions()}
+          ${tabletMode ? `${renderRobotPositions()}
             <div class="tablet-table-display-tools">${renderGridToggle()}
             <button type="button" role="switch" class="editor-icon-action tablet-spin-switch" data-spin-toggle
               aria-label="Backspin" aria-checked="${selectedBall.type === "back"}"
@@ -391,8 +387,10 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
           ${tabletRange("Drop", "drop", ball.drop, -10, 10, 0.5)}
           ${tabletRange("Height", "height", ball.height, -50, 100)}
           ${tabletRange("Scatter", "scatter", step.scatter, 0, scatterMaximum, 0.5)}
-          ${tabletRange("BPM", "bpm", ball.bpm, 30, 90)}
-          ${tabletRange("Reps", "repetitions", ball.repetitions, 1, 100)}
+          <div class="tablet-timing-row">
+            ${tabletRange("BPM", "bpm", ball.bpm, 30, 90)}
+            ${tabletRange("Reps", "repetitions", ball.repetitions, 1, 100)}
+          </div>
         </div>` : `<div class="parameter-grid">
           ${rangeControl("Speed", "speed", ball.speed, 0, 10, 0.5)}
           ${rangeControl("Spin", "spin", ball.spin, 0, spinMaximum, 0.5, ` / ${spinMaximum}`)}
