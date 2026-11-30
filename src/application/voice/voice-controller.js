@@ -48,9 +48,13 @@ export class VoiceController {
 
   cancel() {
     if (!this.#recognition) return false;
+    const recognition = this.#recognition;
     this.#listening = false;
-    this.#recognition.abort?.();
     this.#recognition = null;
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    recognition.abort?.();
     this.onStatus(Object.freeze({ state: "ready", message: "Listening cancelled." }));
     return true;
   }

@@ -1,6 +1,11 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · Ball picker mode confirmation
+## Current checkpoint · Voice commands dialog
+
+- Build `0.19.4-mission-1-tablet.21` opens the Voice commands dialog from the Training Mode microphone on phone and tablet. See [Voice controls](VOICE.md).
+- #1b remains open. Use the current build for normal robot training and log results in the [physical test run sheet](PHYSICAL_TEST_RUN.md).
+
+## Ball picker mode confirmation
 
 - Build `0.19.4-mission-1-tablet.20` adds a themed Ball picker message when switching between Plus and Trainer, with an OK button to dismiss it. The #1a completion fix remains included. See the [handover](HANDOVER.md#ball-picker-mode-confirmation).
 - #1b remains open. Use the current build for normal robot training and log observations in the [physical test run sheet](PHYSICAL_TEST_RUN.md).

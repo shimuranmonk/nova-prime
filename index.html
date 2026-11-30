@@ -79,6 +79,24 @@
       </form>
     </dialog>
 
+    <dialog id="voice-dialog" class="drill-dialog voice-dialog" aria-labelledby="voice-dialog-title">
+      <div class="dialog-heading">
+        <h2 id="voice-dialog-title">Voice commands</h2>
+        <form method="dialog"><button type="submit" class="icon-button" aria-label="Close voice commands">×</button></form>
+      </div>
+      <div class="voice-actions">
+        <button type="button" data-voice-enable class="primary-button">Turn on voice</button>
+        <button type="button" data-voice-listen class="primary-button" hidden>Listen</button>
+        <button type="button" data-voice-disable hidden>Turn off</button>
+      </div>
+      <p class="voice-message" role="status" aria-live="polite"></p>
+      <details>
+        <summary>Commands and privacy</summary>
+        <p><strong>Start:</strong> “Nova start” · <strong>Pause:</strong> “Nova pause” · <strong>Resume:</strong> “Nova resume” · <strong>Stop:</strong> “Stop” or “Nova emergency stop”.</p>
+        <p>Nova Prime stores no audio or transcript history. Your browser or speech provider may process speech online.</p>
+      </details>
+    </dialog>
+
     <dialog id="editor-dialog" class="editor-dialog" aria-label="Visual drill editor">
       <div id="editor-root"></div>
     </dialog>

@@ -1,5 +1,10 @@
 # Nova Prime project handover
 
+## Voice commands dialog
+
+- Build `0.19.4-mission-1-tablet.21` centers the themed Voice commands dialog in the viewport. Its controls and status stay visible while the user listens. Closing cancels a current listen. A recognized Start still requires touch confirmation in Training Mode.
+- The Android archive is `nova-prime-0.19.4-mission-1-tablet.21-release.zip`. Use the [physical test run sheet](PHYSICAL_TEST_RUN.md) for actual device and robot results.
+
 ## Ball picker mode confirmation
 
 - Build `0.19.4-mission-1-tablet.20` adds a themed confirmation message when the Reps or Time switch changes between Plus and Trainer. OK dismisses the message and returns focus to the switch. The selection rules and MSYNC behavior are unchanged.

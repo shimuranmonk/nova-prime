@@ -9,6 +9,10 @@
 5. **Solution specification** — `VoiceController` adapts `SpeechRecognition`/`webkitSpeechRecognition`; the pure command interpreter produces canonical `start`, `pause`, `resume`, or `stop` intents. Pause, resume, and stop use the same session command path as touch. A recognized start creates only a pending confirmation.
 6. **Generated solution** — `0.5.0-voice.0` adds the responsive Training card, privacy disclosure, safe error states, capability gating, exact-command parsing, and automated tests. It does not enable Bluetooth or live robot commands.
 
+## Opening Voice commands
+
+Tap the microphone in Training Mode to open a centered dialog. Turn on voice, listen for one command, or read Commands and privacy there. Closing the dialog while it is listening cancels the current listen. When Start is recognized, the dialog closes and Training Mode asks for touch confirmation.
+
 ## Exact command grammar
 
 - Start: “Nova start” or “Nova begin” — always requires a touch confirmation.

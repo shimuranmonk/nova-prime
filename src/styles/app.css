@@ -103,12 +103,10 @@ input, select { width: 100%; min-height: 50px; border: 1px solid var(--line); bo
 .console-actions .stop-button { border-color: var(--danger); background: var(--danger); color: white; }
 
 .voice-control-slot { position: relative; min-width: 0; }
-.voice-control-details { position: relative; }
 .voice-control-button { display: grid; place-content: center; min-height: 50px; width: 100%; padding: 3px; border: 1px solid color-mix(in srgb, var(--voice-accent) 38%, var(--line)); border-radius: 11px; background: var(--voice-accent-soft); color: var(--voice-accent); cursor: pointer; list-style: none; }
-.voice-control-button::-webkit-details-marker { display: none; }
-.voice-control-details[open] .voice-control-button { border-color: var(--voice-accent); background: var(--voice-accent-soft); }
+.voice-control-button[aria-expanded="true"] { border-color: var(--voice-accent); background: var(--voice-accent-soft); }
 .voice-control-button svg { width: 19px; height: 19px; }
-.voice-control-details .voice-control-button[data-voice-enabled="true"] {
+.voice-control-button[data-voice-enabled="true"] {
   border-color: #166534;
   background: #166534;
   color: white;
@@ -119,14 +117,10 @@ input, select { width: 100%; min-height: 50px; border: 1px solid var(--line); bo
 @media (prefers-reduced-motion: no-preference) {
   .voice-control-button[data-voice-enabled="true"] { animation: voice-enabled-pulse 1.6s ease-in-out infinite; }
 }
-.voice-control-popover { position: absolute; top: calc(100% + 7px); right: 0; z-index: 8; width: min(310px, 88vw); padding: 13px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); box-shadow: var(--shadow); }
-.voice-control-popover .voice-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
-.voice-control-popover .voice-actions button { min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); font-weight: 800; }
-.voice-control-popover .voice-actions .primary-button { border: 0; background: var(--teal); color: white; }
-.voice-control-popover .voice-message { margin-top: 8px !important; padding: 8px; border-radius: 9px; background: var(--surface-soft); font-size: .75rem !important; }
-.voice-control-popover details { margin-top: 9px; color: var(--muted); font-size: .75rem; }
-.voice-control-popover summary { cursor: pointer; font-weight: 800; }
-.voice-control-popover details p { margin-top: 7px; }
+.drill-dialog.voice-dialog { width: min(360px, calc(100vw - 24px)); }
+.voice-dialog details { margin-top: 10px; color: var(--muted); font-size: .8rem; }
+.voice-dialog summary { cursor: pointer; font-weight: 800; }
+.voice-dialog details p { margin: 7px 0 0; }
 .voice-mode-row { display: flex; justify-content: flex-end; margin-top: 8px; }
 .voice-mode-row .voice-control-slot { width: min(92px, 25%); }
 .voice-confirm-standalone { grid-column: 1 / -1; }

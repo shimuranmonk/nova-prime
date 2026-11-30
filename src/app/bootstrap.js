@@ -35,6 +35,11 @@ const capabilities = detectCapabilities();
 const themeController = new ThemeController();
 themeController.load();
 const view = document.querySelector("#route-view");
+const voiceDialog = document.querySelector("#voice-dialog");
+const voiceEnable = voiceDialog.querySelector("[data-voice-enable]");
+const voiceListen = voiceDialog.querySelector("[data-voice-listen]");
+const voiceDisable = voiceDialog.querySelector("[data-voice-disable]");
+const voiceDialogMessage = voiceDialog.querySelector(".voice-message");
 const menu = document.querySelector("#app-menu");
 const menuScrim = document.querySelector("#menu-scrim");
 const menuToggle = document.querySelector("#menu-toggle");
@@ -254,7 +259,7 @@ const voiceController = new VoiceController({
   onStatus: (status) => {
     voiceStatus = status.state;
     voiceMessage = status.message;
-    if (appReady && activeRoute === "train") void render("train");
+    syncVoiceControls();
   },
   onCommand: async (command) => {
     const state = controller.snapshot().state;
@@ -274,7 +279,12 @@ const voiceController = new VoiceController({
         ? `${command[0].toUpperCase()}${command.slice(1)} command executed.`
         : `${command[0].toUpperCase()}${command.slice(1)} is not available in the current session state.`;
     }
-    if (activeRoute === "train") await render("train");
+    if (activeRoute === "train") {
+      if (uiState.voicePendingStart) voiceDialog.close();
+      await render("train");
+      syncVoiceControls();
+      if (uiState.voicePendingStart) view.querySelector("[data-voice-confirm-start]")?.focus();
+    }
   },
 });
 
@@ -421,30 +431,78 @@ function sessionConsole(session) {
     </section>`;
 }
 
-function voiceControlSlot() {
+function voiceButtonState() {
   const supported = voiceController.supported;
   const enabled = supported && uiState.voiceEnabled;
-  return `
-    <div class="voice-control-slot">
-      <details class="voice-control-details">
-        <summary class="voice-control-button" data-voice-enabled="${enabled}"
-          aria-label="Voice commands (${enabled ? "on" : "off"})"
-          title="Voice commands · ${supported ? (enabled ? escapeHtml(voiceStatus) : "Off") : "Not supported in this browser"}">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg>
-        </summary>
-        <div class="voice-control-popover">
-          <strong>Voice commands</strong>
-          <div class="voice-actions">
-        ${enabled
-          ? `<button type="button" data-voice-listen class="primary-button" ${voiceController.listening ? "disabled" : ""}>${voiceController.listening ? "Listening…" : "Listen"}</button><button type="button" data-voice-disable>Turn off</button>`
-          : `<button type="button" data-voice-enable class="primary-button" ${supported ? "" : "disabled"}>Turn on voice</button>`}
-          </div>
-          <p class="voice-message" role="status" aria-live="polite">${escapeHtml(supported ? voiceMessage : "Speech recognition is not available in this browser.")}</p>
-          <details><summary>Commands and privacy</summary><p><strong>Start:</strong> “Nova start” · <strong>Pause:</strong> “Nova pause” · <strong>Resume:</strong> “Nova resume” · <strong>Stop:</strong> “Stop” or “Nova emergency stop”.</p><p>Nova Prime stores no audio or transcript history. Your browser or speech provider may process speech online.</p></details>
-        </div>
-      </details>
-    </div>`;
+  return {
+    supported, enabled,
+    label: `Voice commands (${enabled ? "on" : "off"})`,
+    title: `Voice commands · ${supported ? (enabled ? voiceStatus : "Off") : "Not supported in this browser"}`,
+  };
 }
+
+function voiceControlSlot() {
+  const { enabled, label, title } = voiceButtonState();
+  return `<div class="voice-control-slot">
+    <button type="button" class="voice-control-button" data-voice-enabled="${enabled}"
+      aria-label="${label}" title="${escapeHtml(title)}" aria-haspopup="dialog" aria-controls="voice-dialog" aria-expanded="${voiceDialog.open}">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg>
+    </button>
+  </div>`;
+}
+
+function syncVoiceControls() {
+  const { supported, enabled, label, title } = voiceButtonState();
+  const trigger = view.querySelector(".voice-control-button");
+  if (trigger) {
+    trigger.dataset.voiceEnabled = String(enabled);
+    trigger.setAttribute("aria-label", label);
+    trigger.setAttribute("aria-expanded", String(voiceDialog.open));
+    trigger.title = title;
+  }
+  voiceEnable.hidden = enabled;
+  voiceEnable.disabled = !supported;
+  voiceListen.hidden = !enabled;
+  voiceListen.disabled = voiceController.listening;
+  voiceListen.textContent = voiceController.listening ? "Listening…" : "Listen";
+  voiceDisable.hidden = !enabled;
+  voiceDialogMessage.textContent = supported ? voiceMessage : "Speech recognition is not available in this browser.";
+}
+
+function openVoiceDialog() {
+  if (voiceDialog.open) return;
+  syncVoiceControls();
+  voiceDialog.showModal();
+  syncVoiceControls();
+  if (uiState.voiceEnabled && !voiceListen.disabled) voiceListen.focus();
+  else if (!voiceEnable.disabled) voiceEnable.focus();
+}
+
+voiceEnable.addEventListener("click", () => {
+  uiState.voiceEnabled = true;
+  voiceStatus = "ready";
+  voiceMessage = "Voice is ready. Tap Listen and say one command.";
+  syncVoiceControls();
+  voiceListen.focus();
+});
+voiceDisable.addEventListener("click", () => {
+  voiceController.cancel();
+  uiState.voiceEnabled = false;
+  uiState.voicePendingStart = false;
+  voiceStatus = "ready";
+  voiceMessage = "Voice controls are off. Touch controls always remain available.";
+  syncVoiceControls();
+  if (activeRoute === "train") void render("train");
+  voiceEnable.focus();
+});
+voiceListen.addEventListener("click", () => voiceController.listen());
+voiceDialog.addEventListener("close", () => {
+  if (voiceController.listening) voiceController.cancel();
+  syncVoiceControls();
+  if (activeRoute === "train" && !uiState.voicePendingStart) {
+    view.querySelector(".voice-control-button")?.focus({ preventScroll: true });
+  }
+});
 
 function repetitionLogicButton(locked) {
   return `<button type="button" class="repetition-logic-button" data-repetition-logic
@@ -918,6 +976,7 @@ async function render(route) {
   const revision = ++renderRevision;
   if (activeRoute !== route) disarmRemote();
   activeRoute = route;
+  if (route !== "train" && voiceDialog.open) voiceDialog.close();
   document.querySelectorAll("[data-menu-route]").forEach((link) => link.toggleAttribute("aria-current", link.dataset.menuRoute === route));
   const html = await renderers[route]();
   if (revision !== renderRevision || activeRoute !== route) return;
@@ -1143,21 +1202,7 @@ function bindRouteActions(route) {
       await showInformation("Ball picker", `Ball picker is now in ${mode} Mode.`);
       toggle.focus({ preventScroll: true });
     });
-    document.querySelector("[data-voice-enable]")?.addEventListener("click", async () => {
-      uiState.voiceEnabled = true;
-      voiceStatus = "ready";
-      voiceMessage = "Voice is ready. Tap Listen and say one command.";
-      await render("train");
-    });
-    document.querySelector("[data-voice-disable]")?.addEventListener("click", async () => {
-      voiceController.cancel();
-      uiState.voiceEnabled = false;
-      uiState.voicePendingStart = false;
-      voiceStatus = "ready";
-      voiceMessage = "Voice controls are off. Touch controls always remain available.";
-      await render("train");
-    });
-    document.querySelector("[data-voice-listen]")?.addEventListener("click", () => voiceController.listen());
+    view.querySelector(".voice-control-button")?.addEventListener("click", openVoiceDialog);
     document.querySelector("[data-voice-confirm-start]")?.addEventListener("click", () => {
       uiState.voicePendingStart = false;
       voiceStatus = "ready";
