@@ -1,6 +1,11 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · Training Mode setup typography
+## Current checkpoint · Tablet ball tray and table layout
+
+- Build `0.19.4-mission-1-tablet.23` includes the tablet editor layout and ball tray reordering. The Y ruler is on the player side, Height has space beside it, and the robot position controls sit on the robot side. See the [handover](HANDOVER.md#tablet-ball-tray-and-table-layout).
+- The 1280 × 800 browser check verified geometry and simulated touch reordering. #1b and physical Galaxy Tab A verification remain open.
+
+## Training Mode setup typography
 
 - Build `0.19.4-mission-1-tablet.22` uses Intensity as the visible setup heading and enlarges the Count and Duration labels and values. The Voice commands modal from .21 is included. Pause availability follows the existing live execution rules.
 - #1b remains open. Record normal robot training observations in the [physical test run sheet](PHYSICAL_TEST_RUN.md).

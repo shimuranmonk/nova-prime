@@ -1,5 +1,11 @@
 # Nova Prime project handover
 
+## Tablet ball tray and table layout
+
+Build `0.19.4-mission-1-tablet.23` integrates the tablet editor changes from `0682d63` onto main baseline `b994e15`. The landscape editor shows the yellow path origin, right-side Y ruler, spaced Height control, and left-side robot controls. The ball tray supports touch dragging and keeps variants together when a step moves. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode).
+
+The 1280 × 800 Chromium check verified table alignment and simulated touch reordering. The physical Galaxy Tab A check remains open. The Android archive is `nova-prime-0.19.4-mission-1-tablet.23-release.zip`.
+
 ## Training Mode setup typography
 
 Build `0.19.4-mission-1-tablet.22` applies the former Session Setup heading typography to Intensity. Reps Count and Time Duration are larger. The connection indicator remains visible, and Pause uses the same availability rules as before. The Android ZIP includes the centered Voice commands dialog.

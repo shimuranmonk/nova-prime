@@ -1279,16 +1279,38 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 }
 .editor-tablet-stage { min-height: 0; container-type: size; }
 #editor-dialog .editor-tablet-stage .table-stage {
-  --table-width: min(100cqw - 82px, (100cqh - 70px) * 1.7967);
+  --table-width: min(100cqw - 138px, (100cqh - 70px) * 1.7967);
   container-type: normal;
-  grid-template-columns: minmax(27px, 1fr) var(--table-width) minmax(49px, 1fr);
+  grid-template-columns: 52px var(--table-width) 30px minmax(50px, 1fr);
   grid-template-rows: 48px calc(var(--table-width) * .55657) 22px;
   align-content: center;
 }
 #editor-dialog .editor-tablet-stage .table-ruler-x { grid-column: 2; grid-row: 3; }
-#editor-dialog .editor-tablet-stage .table-ruler-y { grid-column: 1; grid-row: 2; }
-#editor-dialog .editor-tablet-stage .coordinate-y { left: auto; right: 0; }
-#editor-dialog .editor-tablet-stage .placement-height-tools { grid-column: 3; grid-row: 2; justify-self: start; margin-inline-start: 4px; }
+#editor-dialog .editor-tablet-stage .table-ruler-y { grid-column: 3; grid-row: 2; }
+#editor-dialog .editor-tablet-stage .table-ruler-y .ruler-tick { right: auto; left: 0; }
+#editor-dialog .editor-tablet-stage .table-ruler-y .ruler-tick small { right: auto; left: 9px; }
+#editor-dialog .editor-tablet-stage .coordinate-y { left: 4px; right: auto; }
+#editor-dialog .editor-tablet-stage .placement-height-tools { grid-column: 4; grid-row: 2; justify-self: start; margin-inline-start: 4px; }
+#editor-dialog .editor-tablet-stage .tablet-robot-tools {
+  grid-column: 1;
+  grid-row: 2;
+  place-self: center start;
+  margin: 0;
+}
+.tablet-placement-origin {
+  position: absolute;
+  left: 3%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%);
+  background: #ffd04a;
+  border: 1px solid #8d4900;
+  pointer-events: none;
+}
+#editor-dialog .editor-tablet-sequence [data-preview-step] { touch-action: pan-y; cursor: grab; }
+.editor-tablet-sequence .tray-dragging { opacity: .65; }
+.editor-tablet-sequence .tray-drop-target { outline: 2px solid var(--ink); outline-offset: -3px; }
 #editor-dialog .editor-tablet-stage .table-preview {
   grid-column: 2;
   grid-row: 2;
@@ -1304,15 +1326,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   grid-area: 1 / 1 / 2 / 3;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  min-width: 0;
-}
-.tablet-placement-heading .placement-heading { margin: 0; overflow-wrap: anywhere; }
-#editor-dialog .tablet-placement-heading .tablet-robot-tools {
-  display: flex;
-  flex-shrink: 0;
-  margin: 0;
 }
 #editor-dialog .tablet-robot-tools .editor-icon-action { min-height: 44px; }
 #editor-dialog .tablet-robot-tools svg { width: 24px; height: 24px; }
@@ -1327,14 +1341,6 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   grid-auto-flow: column;
   column-gap: 16px;
 }
-.tablet-placement-heading .placement-heading {
-  position: absolute;
-  top: 6px;
-  left: 0;
-  max-width: calc(100% - 170px);
-}
-#editor-dialog .tablet-placement-heading .tablet-robot-tools { margin-inline-start: auto; }
-
 @media (orientation: landscape) and (max-height: 520px) {
   .editor-shell-tablet > :is(.editor-header, .editor-footer) { padding-block: 3px; }
 }
@@ -1384,7 +1390,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
     min-height: 48px;
   }
   #editor-dialog .editor-tablet-stage .table-stage {
-    --table-width: min(100cqw - 82px, (100cqh - 76px) * 1.7967);
+    --table-width: min(100cqw - 138px, (100cqh - 76px) * 1.7967);
     grid-template-rows: 54px calc(var(--table-width) * .55657) 22px;
   }
   #editor-dialog .editor-tablet-stage .preview-marker {
