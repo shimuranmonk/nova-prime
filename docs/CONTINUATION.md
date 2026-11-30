@@ -2,7 +2,7 @@
 
 ## Current checkpoint · Tablet placement and slider fields
 
-- The tablet editor shows the placement readout below the table. Robot positions are centered above the table. Moving Height into the parameter panel gives the table more space at its original aspect ratio.
+- The tablet editor shows the placement readout in the footer and uses the reclaimed space for the table. Ball reorder icons sit at the start of the tray, and a single spin toggle sits below the slider columns. Robot positions are centered above the table. Moving Height into the parameter panel gives the table more space at its original aspect ratio.
 - The This Ball sliders have aligned editable value fields and show their current bounds. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode). Physical Galaxy Tab A verification remains open.
 
 ## Control tooltips and drill actions

@@ -17,8 +17,8 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   expect(ruler.x).toBeGreaterThanOrEqual(table.x + table.width - 1);
   expect(middle.y + middle.height).toBeLessThanOrEqual(table.y);
   expect(Math.abs(middle.x + middle.width / 2 - (table.x + table.width / 2))).toBeLessThan(2);
-  await expect(editor.locator('.preview-panel .tablet-placement-readout')).toBeVisible();
-  await expect(editor.locator('footer .tablet-placement-readout')).toHaveCount(0);
+  await expect(editor.locator('footer .tablet-placement-readout')).toBeVisible();
+  await expect(editor.locator('.preview-panel .tablet-placement-readout')).toHaveCount(0);
   const columns = editor.locator(".tablet-single-ball-fields > div");
   await expect(columns.nth(0).getByRole("spinbutton")).toHaveCount(4);
   await expect(columns.nth(1).getByRole("spinbutton")).toHaveCount(3);
@@ -40,7 +40,15 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   await expect(editor.locator(".tablet-tray-actions button")).toHaveCount(4);
   await expect(editor.locator(".tablet-tray-actions [data-step-duplicate]")).toBeVisible();
   await expect(editor.locator(".tablet-tray-actions [data-step-delete]")).toBeVisible();
-  await expect(editor.getByRole("button", { name: "Move L", exact: true })).toBeVisible();
+  await expect(editor.locator(".tablet-move-controls").getByRole("button", { name: "Move ball left" })).toBeVisible();
+  const spinType = editor.getByRole("switch", { name: "Backspin" });
+  await expect(spinType).toHaveText("Topspin");
+  expect((await spinType.boundingBox()).y).toBeGreaterThan((await columns.nth(1).boundingBox()).y + (await columns.nth(1).boundingBox()).height);
+  await spinType.click();
+  await expect(spinType).toHaveText("Backspin");
+  await expect(spinType).toHaveAttribute("aria-checked", "true");
+  await spinType.click();
+  await expect(spinType).toHaveText("Topspin");
 
   const tray = editor.locator("[data-placement-picker]");
   await tray.getByRole("button", { name: "Add ball" }).click();
@@ -60,7 +68,7 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   const tileNames = () => tray.locator("[data-preview-step]").evaluateAll(tiles => tiles.map(tile => tile.getAttribute("aria-label")));
   await expect.poll(tileNames).toEqual(["Ball 2", "Ball 3", "Ball 1a", "Ball 1b"]);
   await expect(editor.getByRole("status").filter({ hasText: "Ball 1 moved to position 3." })).toBeVisible();
-  await editor.getByRole("button", { name: "Move L", exact: true }).click();
+  await editor.getByRole("button", { name: "Move ball left", exact: true }).click();
   await expect.poll(tileNames).toEqual(["Ball 2", "Ball 1a", "Ball 1b", "Ball 3"]);
 
   await editor.getByRole("button", { name: "Save program", exact: true }).click();

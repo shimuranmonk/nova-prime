@@ -2,7 +2,7 @@
 
 ## Tablet placement and slider fields
 
-The tablet layout centers robot-position controls above the proportional table and places the predicted landing and bounce information below it. Speed, Spin, Drop, and Height form one column. Scatter, BPM, and Reps form the other. Each slider accepts direct number entry, and changing Speed or Drop updates the relevant Spin or Scatter limits. The phone placement and parameters layout retains its existing controls. Physical tablet verification remains open.
+The tablet layout centers robot-position controls above the proportional table and places the predicted landing and bounce information at the left of the save and cancel footer. The tray starts with two reorder icons, separate from its scroll controls. A Topspin/Backspin switch sits below the slider columns. Speed, Spin, Drop, and Height form one column. Scatter, BPM, and Reps form the other. Each slider accepts direct number entry, and changing Speed or Drop updates the relevant Spin or Scatter limits. The phone placement and parameters layout retains its existing controls. Physical tablet verification remains open.
 
 ## Control tooltips and drill actions
 

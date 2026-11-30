@@ -1264,7 +1264,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .editor-tablet-sequence {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
@@ -1298,7 +1298,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .editor-tablet-sequence [data-inactive] { text-decoration: line-through; }
 .editor-tablet-sequence [data-preview-variant] small { margin-inline-start: 2px; }
 #editor-dialog .editor-tablet-workspace .preview-panel {
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
 }
 .editor-tablet-stage { min-height: 0; container-type: size; }
 #editor-dialog .editor-tablet-stage .table-stage {
@@ -1345,7 +1345,9 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .editor-tablet-stage .table-landing-zone { inset: 0 0 0 50%; border-top: 0; }
 .editor-tablet-stage .table-label.player { inset: 7px 8px auto auto; }
 
-.tablet-move-controls { display: flex; gap: 4px; margin-inline-start: auto; }
+.tablet-move-controls { display: flex; gap: 4px; }
+.tablet-spin-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+#editor-dialog .tablet-spin-switch[aria-checked="true"] { background: var(--teal-soft); color: var(--teal-dark); border-color: var(--teal); }
 #editor-dialog .tablet-move-controls button { padding-inline: 7px; white-space: nowrap; }
 #editor-dialog .editor-tablet-parameters .variant-heading { flex-wrap: wrap; }
 
@@ -1372,6 +1374,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   flex-wrap: wrap;
   gap: 4px;
 }
+#editor-dialog .tablet-range input[type="range"] { width: 100%; min-width: 0; }
 #editor-dialog .tablet-range .tablet-range-value {
   min-height: 36px;
   padding: 4px 3px;
@@ -1390,7 +1393,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   align-items: center;
   gap: 4px 12px;
   min-width: 0;
-  padding-block-start: 5px;
+  flex: 1;
 }
 #editor-dialog .tablet-placement-readout .placement-readout {
   display: flex;
@@ -1414,7 +1417,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
     grid-template-columns: minmax(0, 2.5fr) minmax(340px, 1fr);
     gap: 12px;
   }
-  #editor-dialog .editor-tablet-workspace .preview-panel,
+  #editor-dialog .editor-tablet-workspace .preview-panel { padding: 8px 10px; }
   #editor-dialog .editor-tablet-parameters .ball-panel { padding: 14px; }
   #editor-dialog .editor-tablet-sequence button,
   #editor-dialog .tablet-robot-tools .editor-icon-action,
