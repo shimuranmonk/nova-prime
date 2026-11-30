@@ -53,6 +53,7 @@ async function startReps(page, trainer = false) {
     await page.getByRole("button", { name: /Mixed/ }).click();
     await page.getByRole("button", { name: "Random order" }).click();
     await page.getByRole("button", { name: "Use Trainer repetition logic" }).click();
+    await page.getByRole("dialog", { name: "Ball picker" }).getByRole("button", { name: "OK" }).click();
     await expect(page.getByLabel("Pause (s)")).toBeVisible();
   }
   await page.getByLabel("Count").fill("1");

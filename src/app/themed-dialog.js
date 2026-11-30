@@ -1,6 +1,6 @@
 let activePrompt;
 
-function openPrompt({ title, message, confirmLabel, danger = false, value }) {
+function openPrompt({ title, message, confirmLabel, danger = false, value, dismissOnly = false }) {
   if (activePrompt) return Promise.resolve(false);
   const dialog = document.createElement("dialog");
   dialog.className = "drill-dialog themed-prompt";
@@ -20,6 +20,11 @@ function openPrompt({ title, message, confirmLabel, danger = false, value }) {
   confirm.textContent = confirmLabel;
   confirm.className = danger ? "danger-button" : "primary-button";
   const cancel = dialog.querySelector('[value="cancel"]');
+  if (dismissOnly) {
+    cancel.hidden = true;
+    cancel.autofocus = false;
+    confirm.autofocus = true;
+  }
   let field;
   if (value !== undefined) {
     field = document.createElement("input");
@@ -51,4 +56,8 @@ export function confirmAction(message, { title = "Confirm", confirmLabel = "Cont
 
 export function showCopyValue(title, value) {
   return openPrompt({ title, value, confirmLabel: "Done" });
+}
+
+export function showInformation(title, message) {
+  return openPrompt({ title, message, confirmLabel: "OK", dismissOnly: true });
 }

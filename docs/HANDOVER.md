@@ -1,5 +1,10 @@
 # Nova Prime project handover
 
+## Ball picker mode confirmation
+
+- Build `0.19.4-mission-1-tablet.20` adds a themed confirmation message when the Reps or Time switch changes between Plus and Trainer. OK dismisses the message and returns focus to the switch. The selection rules and MSYNC behavior are unchanged.
+- Android archive `nova-prime-0.19.4-mission-1-tablet.20-release.zip` includes the popup and the #1a completion fix. Physical testing remains #1b.
+
 ## Live session verification
 
 - **#1a** Main integrates verified change `32fa89e` onto baseline `a72e0d6` as build `0.19.4-mission-1-tablet.19`. The verified Android archive is `nova-prime-0.19.4-mission-1-tablet.19-release.zip`. Simulated Bluetooth drives the production live runtime. Early DONE waits for a successful initial drill write. Duplicate signals while the write is pending count once. Signals during Pause and an unaccepted Resume write are ignored. All 14 Chromium checks and 251 Node tests passed, and the production build verified. The firmware protocol is unchanged.

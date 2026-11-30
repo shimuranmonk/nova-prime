@@ -1,6 +1,6 @@
 import { bindMusicLibrary, renderMusicLibrary, tabletMusicActions } from "./music-management.js";
 import { LIVE_TRAINING_MAX_AMOUNT, usesTrainerSeries } from "../application/live-training-options.js";
-import { confirmAction } from "./themed-dialog.js";
+import { confirmAction, showInformation } from "./themed-dialog.js";
 import { createRemotePressHandler, learnRemoteKey, matchesRemoteKey, remoteStartMode, submitRemoteStart } from "./remote-button.js";
 import { BallStatistics } from "../application/ball-statistics.js";
 import { updateSessionScreen } from "./session-screen.js";
@@ -1136,8 +1136,12 @@ function bindRouteActions(route) {
     document.querySelector("[data-repetition-logic]")?.addEventListener("click", async () => {
       if (controller.state !== SESSION_STATES.IDLE) return;
       uiState.trainerRepetitionLogic = !uiState.trainerRepetitionLogic;
+      const mode = uiState.trainerRepetitionLogic ? "Trainer" : "Plus";
       await render("train");
-      document.querySelector("[data-repetition-logic]")?.focus();
+      const toggle = document.querySelector("[data-repetition-logic]");
+      if (!toggle) return;
+      await showInformation("Ball picker", `Ball picker is now in ${mode} Mode.`);
+      toggle.focus({ preventScroll: true });
     });
     document.querySelector("[data-voice-enable]")?.addEventListener("click", async () => {
       uiState.voiceEnabled = true;
