@@ -561,20 +561,19 @@ function setupCard(session) {
     </div>` : "";
   const standardForm = `
       <form id="session-form" class="session-form">
-        <label><span>${amountLabel}</span><input name="amount" type="number" min="1" max="${live ? LIVE_TRAINING_MAX_AMOUNT : 3600}" value="${uiState.amount}" ${locked ? "disabled" : ""} required></label>
+        <label class="session-amount"><span>${amountLabel}</span><input name="amount" type="number" min="1" max="${live ? LIVE_TRAINING_MAX_AMOUNT : 3600}" value="${uiState.amount}" ${locked ? "disabled" : ""} required></label>
         ${showPause ? `<label><span>Pause (s)</span><input name="pause" type="number" min="0" max="30" step="1" value="${uiState.pauseSeconds}" ${locked ? "disabled" : ""} required></label>` : ""}
         <div class="training-start-row training-start-row-with-logic"><button class="primary-button" type="submit" ${locked ? "disabled" : ""}>Start dry run</button><div class="training-start-tools">${voiceControlSlot()}${repetitionLogicButton(locked)}</div></div>
         ${remoteArmControls}
       </form>`;
   return `
-    <section class="app-card setup-card" aria-labelledby="setup-title">
-      <div class="section-heading setup-heading"><h2 id="setup-title" class="eyebrow">Session Setup</h2><span class="simulation-pill">Dry run</span></div>
-
+    <section class="app-card setup-card" aria-label="Session setup">
       <div class="control-group">
-        <span class="control-label intensity-label" data-intensity="${uiState.level}">Intensity</span>
-        <div class="level-selector" role="group" aria-label="Intensity">
+        <h2 id="intensity-title" class="eyebrow intensity-label" data-intensity="${uiState.level}">Intensity</h2>
+        <div class="level-selector" role="group" aria-labelledby="intensity-title">
           ${[1, 2, 3].map((level) => `<button type="button" data-level="${level}" class="level-button ${uiState.level === level ? "selected" : ""}" aria-pressed="${uiState.level === level}" ${locked ? "disabled" : ""}>${level}</button>`).join("")}
         </div>
+        <span class="simulation-pill">Dry run</span>
       </div>
 
       <div class="mode-selector" role="group" aria-label="Training mode">

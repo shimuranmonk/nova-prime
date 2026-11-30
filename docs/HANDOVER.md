@@ -1,5 +1,9 @@
 # Nova Prime project handover
 
+## Training Mode setup typography
+
+Build `0.19.4-mission-1-tablet.22` applies the former Session Setup heading typography to Intensity. Reps Count and Time Duration are larger. The connection indicator remains visible, and Pause uses the same availability rules as before. The Android ZIP includes the centered Voice commands dialog.
+
 ## Voice commands dialog
 
 - Build `0.19.4-mission-1-tablet.21` centers the themed Voice commands dialog in the viewport. Its controls and status stay visible while the user listens. Closing cancels a current listen. A recognized Start still requires touch confirmation in Training Mode.

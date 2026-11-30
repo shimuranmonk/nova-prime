@@ -1,6 +1,11 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · Voice commands dialog
+## Current checkpoint · Training Mode setup typography
+
+- Build `0.19.4-mission-1-tablet.22` uses Intensity as the visible setup heading and enlarges the Count and Duration labels and values. The Voice commands modal from .21 is included. Pause availability follows the existing live execution rules.
+- #1b remains open. Record normal robot training observations in the [physical test run sheet](PHYSICAL_TEST_RUN.md).
+
+## Voice commands dialog
 
 - Build `0.19.4-mission-1-tablet.21` opens the Voice commands dialog from the Training Mode microphone on phone and tablet. See [Voice controls](VOICE.md).
 - #1b remains open. Use the current build for normal robot training and log results in the [physical test run sheet](PHYSICAL_TEST_RUN.md).

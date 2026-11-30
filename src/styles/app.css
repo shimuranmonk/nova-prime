@@ -1154,16 +1154,14 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   font: inherit;
 }
 
-.setup-card .setup-heading { align-items: center; }
-.setup-card .setup-heading .eyebrow {
-  margin: 0;
-  font-size: .85rem;
-  letter-spacing: .09em;
-}
+.setup-card .control-group { flex-wrap: wrap; gap: 8px; }
 .setup-card .intensity-label {
+  margin: 0 auto 0 0;
+  font-size: .85rem;
   color: #237548;
-  font-style: italic;
 }
+.session-form .session-amount { font-size: .8rem; }
+.session-form .session-amount input { font-size: .95rem; }
 .setup-card .intensity-label[data-intensity="2"] { color: #776000; }
 .setup-card .intensity-label[data-intensity="3"] { color: #b52736; }
 :root[data-theme="dark"] .setup-card .intensity-label { color: #80d2a1; }
