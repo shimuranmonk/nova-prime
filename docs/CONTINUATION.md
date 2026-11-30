@@ -1,6 +1,31 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · Standalone Android installation
+## Current checkpoint · Tablet placement readout
+
+- The maintainer confirmed the compact tablet layout fits and that .30 restores working placement. Candidate `0.19.4-mission-1-tablet.31` removes the generic tablet aim warning. An in-table bounce outside the aim tolerance shows its distance from the target. A predicted miss uses the existing flight outcome badge.
+- All 251 Node tests, 35 applicable Chromium tests, and the 78-file Android package passed verification. Confirm the .31 footer on the Galaxy Tab A using the same drill. Standalone installation, physical robot verification (#1b), Calibration including positions 7 and 9, and MSYNC remain pending. See the [handover](HANDOVER.md#tablet-placement-readout).
+
+## Restore tablet .26 placement
+
+- Candidate `0.19.4-mission-1-tablet.30` restores the .26 placement code and fixed tank graphic while carrying forward the .29 Ball Parameters layout and Scatter range labels. The maintainer reports .26 as the last known-good tablet placement build and confirmed that the later layout fits.
+- Confirm center placement and drag behavior on the Galaxy Tab A using the drill that worked on .26. See the [physical test run sheet](PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check) and [handover](HANDOVER.md#restore-tablet-26-placement).
+
+## Tablet guide for unreachable aims
+
+- Candidate `0.19.4-mission-1-tablet.29` restores the dashed guide to the requested spot when the estimator has no valid landing. With a valid estimate, the line and barrel point at the estimated ball marker. The maintainer confirmed that all Ball Parameters fit on .28.
+- Verify the restored guide on the Galaxy Tab A. See the [handover](HANDOVER.md#tablet-guide-for-unreachable-aims) and [physical test run sheet](PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check).
+
+## Tablet editor refinements
+
+- Candidate `0.19.4-mission-1-tablet.28` follows the maintainer's report that .27 fits on the Galaxy Tab A. Reps now sits below BPM. Scatter shows the selectable range. The tank, flight line, and selected ball marker share the estimated landing.
+- Confirm the revised layout and alignment on the device. See the [handover](HANDOVER.md#tablet-editor-refinements) and [physical test run sheet](PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check). Standalone installation and #1b remain open.
+
+## Galaxy Tab A editor feedback
+
+- Local candidate `0.19.4-mission-1-tablet.27` starts from main `39651ee`. Tablet Ball Parameters keeps labels beside their tracks to bring the bottom controls into view. The tank points toward the selected ball's estimated landing.
+- Confirm the layout and aim on the Galaxy Tab A in standalone and regular Chrome. Record the usable viewport and results in the [physical test run sheet](PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check). See the [handover](HANDOVER.md#galaxy-tab-a-editor-feedback) for the candidate. Standalone installation and #1b remain open.
+
+## Standalone Android installation
 
 - Main candidate `0.19.4-mission-1-tablet.26` adds Chrome install metadata and standalone launch without the address bar. Keep the current local origin and server. See [Android installation](ANDROID_INSTALL.md#install-as-an-app-in-chrome).
 - 251 Node tests and 33 Chromium tests passed. The 78-file Android ZIP verified. Before release, confirm app installation, address-bar-free launch, layout fit, and existing drills on the Galaxy Tab A. #1b remains open.

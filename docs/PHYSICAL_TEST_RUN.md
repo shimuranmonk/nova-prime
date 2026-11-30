@@ -1,5 +1,16 @@
 # Current verification status
 
+## Galaxy Tab A Visual Ball Editor check
+
+The maintainer confirmed that the compact Ball Parameters layout fits on the Galaxy Tab A and that .30 restores the placement behavior from .26. The maintainer reported a recurring Aim unreachable message on .30. Verify the updated footer in candidate `0.19.4-mission-1-tablet.31`. The .31 browser checks and package verification are recorded in the [handover](HANDOVER.md#tablet-placement-readout).
+
+- [ ] Open a drill in landscape in regular Chrome and in standalone mode. Record the usable viewport width and height in CSS pixels for each.
+- [ ] Confirm Active, Serve, Test, and Delete fit in Ball Parameters and Add variant is visible in the tray. Drag sliders and tap the available controls in both modes. Test stays disabled and Delete is disabled for the only variant.
+- [ ] Confirm Reps sits below BPM and all tracks have the same length. Set Drop to 7.9 and check the Scatter slider reads 0–2.
+- [ ] Open the same drill and ball that placed correctly on .26. Tap the center of the player's half and drag the ball to each side. Confirm the marker, dashed guide and placement readout behave as on .26. The tank is fixed.
+- [ ] Confirm the tablet footer shows the predicted flight outcome. An in-table bounce outside the aim tolerance should show its distance from the requested spot.
+- [ ] Check the Galaxy A55 portrait Placement and Parameters tabs.
+
 ## Standalone installation release check
 
 Chromium found no installability errors on loopback. The following device checks are pending on the Galaxy Tab A:
@@ -13,7 +24,7 @@ During an earlier tablet run, My Drills counts and the save confirmation updated
 
 ## Architecture #1b · One week of normal robot use
 
-The current Android candidate carrying #1a is `0.19.4-mission-1-tablet.26`. Record the build displayed in the app when logging results. Record each unexpected result with the date, build, device/browser, training mode, what happened, and diagnostics if available. Include any observed Stop, Pause/Resume, backgrounding, and MSYNC timing cases. Mark cases outside the week's use as pending. Architecture #1a simulated completion checks are tracked separately in [Handover](HANDOVER.md#live-session-verification).
+The current Android candidate carrying #1a is `0.19.4-mission-1-tablet.31`. Record the build displayed in the app when logging results. Record each unexpected result with the date, build, device/browser, training mode, what happened, and diagnostics if available. Include any observed Stop, Pause/Resume, backgrounding, and MSYNC timing cases. Mark cases outside the week's use as pending. Architecture #1a simulated completion checks are tracked separately in [Handover](HANDOVER.md#live-session-verification).
 
 ## Current Android verification · 2026-11-30
 

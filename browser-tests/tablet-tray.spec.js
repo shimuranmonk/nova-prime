@@ -32,15 +32,15 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   const valueBounds = await editor.locator(".tablet-single-ball-fields > .tablet-range").getByRole("spinbutton").evaluateAll(fields => fields.map(field => field.getBoundingClientRect().right));
   expect(new Set(railBounds.map(bounds => bounds.x)).size).toBe(1);
   expect(new Set(railBounds.map(bounds => bounds.width)).size).toBe(1);
-  expect(new Set(railBounds.map(bounds => bounds.y)).size).toBe(5);
+  expect(new Set(railBounds.map(bounds => bounds.y)).size).toBe(7);
   expect(Math.min(...railBounds.map(bounds => bounds.width))).toBeGreaterThan(150);
   expect(new Set(valueBounds).size).toBe(1);
   const panel = await editor.locator(".ball-panel").boundingBox();
   expect(panel.x + panel.width - valueBounds[0]).toBeGreaterThan(8);
   const bpm = await editor.getByRole("slider", { name: "BPM", exact: true }).boundingBox();
   const reps = await editor.getByRole("slider", { name: "Reps", exact: true }).boundingBox();
-  expect(Math.abs(bpm.y - reps.y)).toBeLessThan(2);
-  expect(bpm.x + bpm.width).toBeLessThan(reps.x);
+  expect(reps.y).toBeGreaterThanOrEqual(bpm.y + bpm.height);
+  expect(reps.x).toBe(bpm.x);
   const speed = editor.getByRole("spinbutton", { name: "Speed value" });
   const spin = editor.getByRole("spinbutton", { name: "Spin value" });
   const originalMax = await spin.getAttribute("max");

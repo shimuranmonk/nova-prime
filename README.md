@@ -10,6 +10,10 @@ The project combines Nova Trainer's calibration, physics, and visual drill editi
 
 In Reps and Time, Session Setup defaults to **Plus** repetition logic. Tap the icon beside **Voice** to switch to **Trainer** for fresh draws each repetition. See [custom drill behavior](docs/CUSTOM_DRILLS.md).
 
+## Tablet Visual Ball Editor
+
+The .31 tablet beta keeps all seven Ball Parameter sliders in matching rows and restores .26 tap-and-drag placement with the fixed tank and dashed guide. The footer shows the estimated flight outcome and an offset when an in-table bounce is more than 15 cm from the aim. See the [editor guide](docs/INTERACTIVE_EDITOR.md#tablet-mode) and [physical test status](docs/PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check).
+
 ## Android installation
 
 Download the production ZIP from [GitHub Releases](https://github.com/shimuranmonk/nova-prime/releases), extract it into your Android HTTP server's document directory, and open `http://127.0.0.1:8080/` in Chrome. No compilation is needed on Android. See [installation and upgrades](docs/ANDROID_INSTALL.md). Robot inactivity and Stop behavior are documented in [robot safety](docs/ROBOT_IDLE_SAFETY.md).
