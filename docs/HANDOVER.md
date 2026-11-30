@@ -1,5 +1,59 @@
 # Nova Prime project handover
 
+## Tablet placement readout
+
+The maintainer confirmed that placement works on .30 and reported that Aim unreachable appeared repeatedly. The tablet footer now reports an in-table bounce outside the existing 15 cm tolerance as a distance from the aim. A predicted miss uses its specific flight badge, such as Long or Net. The .26 placement logic and fixed tank are retained. The maintainer also confirmed the compact layout fits on the Galaxy Tab A. The final .31 footer awaits device confirmation.
+
+All 251 Node tests and 35 applicable Chromium tests passed on source checkpoint `3d1cb43`. The 78-file production bundle and Android ZIP verified. Chromium covered phone at 390 × 844 and tablet through 960 × 600, tap-and-drag placement, the cleaned-up Scatter range, and the updated placement readout.
+
+- Archive `nova-prime-0.19.4-mission-1-tablet.31-release.zip`
+- SHA-256 `6845C9D38509A2C6240D821AD67902D60A6D975F3007005E5B9AEE3828F28FB6`
+- Check the footer on the [physical Galaxy Tab A](PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check). Standalone installation, physical robot verification (#1b), Calibration and MSYNC remain pending.
+
+## Restore tablet .26 placement
+
+Candidate `0.19.4-mission-1-tablet.30` restores tablet placement from the maintainer's known-good .26 revision `39651ee`. The placement renderer and input handlers match .26, along with the fixed tank and dashed placement guide. The later Ball Parameters layout, equal-length tracks, Reps row, and Scatter range labels are retained.
+
+All 251 Node tests passed. Chromium checked center tap, drag, the fixed tank, short tablet layouts, and the phone regression. The production build and 78-file ZIP passed verification.
+
+- Archive `nova-prime-0.19.4-mission-1-tablet.30-release.zip`
+- SHA-256 `0021B96BE55B850286F2F29A4C16FF1C358C47FFA6718AD30700666D4C83D452`
+- Check the same drill on the [physical Galaxy Tab A](PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check). The existing release gates remain open.
+
+## Tablet guide for unreachable aims
+
+Candidate `0.19.4-mission-1-tablet.29` builds on .28 at `35bd901`. The maintainer confirmed that the Ball Parameters panel fits on the Galaxy Tab A and reported that the dashed tank-to-target line disappeared when the editor showed Aim unreachable.
+
+A lighter dashed line now connects the actual tank center to the requested spot when the model has no valid landing. The estimator still reports its existing warning and the barrel rests straight ahead for a miss. When the model estimates a valid landing, the line and barrel still point at the estimated ball marker.
+
+All 251 Node tests passed. Chromium verified the fit, phone regression, and line endpoints for estimated and unreachable placements. The production build and 78-file ZIP passed verification.
+
+- Archive `nova-prime-0.19.4-mission-1-tablet.29-release.zip`
+- SHA-256 `F2F73BEE9D376C10D851B162B57B35EBF7966B209A3C662605D0BEFB91DA9BED`
+- Verify the guide during placement on the [physical Galaxy Tab A](PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check). Existing physical release gates remain open.
+
+## Tablet editor refinements
+
+Candidate `0.19.4-mission-1-tablet.28` builds on `.27` at `e4b34dc`. The maintainer confirmed that .27 fits on the Galaxy Tab A and reported a tank alignment issue. Reps now sits below BPM with the same track length as the other sliders. Scatter shows the last selectable half step. For example, Drop 7.9 gives the Scatter slider a displayed range of 0–2.
+
+The tablet flight line starts at the tank center and ends at the selected ball marker at the estimated landing. The requested position retains its own crosshair and guides. A miss hides the estimated flight line and resets the tank to straight ahead.
+
+All 251 Node tests and 35 applicable Chromium tests passed. Chromium verified fit at 1280 x 800, 1280 x 680, 1280 x 600, and 960 x 600, plus the 390 x 844 phone regression. The production build and 78-file ZIP passed verification.
+
+- Archive `nova-prime-0.19.4-mission-1-tablet.28-release.zip`
+- SHA-256 `D891F032F2A0D2D8EA8921D93402F14FAD856AF3B25228446D0255A5410C498A`
+- Verify the revised alignment and compact layout on the [physical Galaxy Tab A](PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check). The existing physical release gates remain open.
+
+## Galaxy Tab A editor feedback
+
+Candidate `0.19.4-mission-1-tablet.27` starts from GitHub main `39651ee` on local branch `fix/tablet-parameters-aim`. In tablet Ball Parameters, the labels sit beside their tracks and the range inputs retain their touch heights. Active, Serve, Test, and Delete fit below the sliders. Add variant stays in the tray. The tablet tank keeps its size and origin and rotates toward the estimated player-side landing in the rendered table. It faces straight ahead for misses. The editor updates aim when selection, placement, parameters, or table size change.
+
+On December 1, 2026, all 251 Node tests passed. The build verifier and Android ZIP integrity check passed for 78 files. All 35 applicable Chromium tests passed. The suite checked the 390 × 844 phone layout and tablet control fit at 1280 × 800, 1280 × 680, 1280 × 600, and 960 × 600. The smaller sizes simulate reduced browser and system viewports. Browser tests also verified left, center, and right estimates, aim updates after placement and slider edits, a resize, and a neutral marker for an invalid landing. The supplied screenshot shows the control row and gives no usable viewport dimensions.
+
+- Archive `nova-prime-0.19.4-mission-1-tablet.27-release.zip`
+- SHA-256 `F0060B779A4AF9A201D76998FD201FEA9DAA73B03BCB6AE339944B289D9DD692`
+- Confirm the [Galaxy Tab A editor checks](PHYSICAL_TEST_RUN.md#galaxy-tab-a-visual-ball-editor-check) at the existing local origin. Standalone installation, architecture #1b, Calibration, and MSYNC physical checks remain open.
+
 ## Standalone Android installation
 
 Build `0.19.4-mission-1-tablet.26` packages a relative web app manifest and 192/512 px launcher icons. It requests standalone display from the existing URL. Local-server operation and storage remain tied to that origin. See the [Android guide](ANDROID_INSTALL.md#install-as-an-app-in-chrome). Actual installation and address-bar behavior on Galaxy Tab A remain open.

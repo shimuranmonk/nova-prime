@@ -63,9 +63,11 @@ function rangeControl(label, field, value, minimum, maximum, step = 1, suffix = 
 function tabletRange(label, field, value, min, max, step = 1) {
   const binding = field === "scatter" ? "data-step-scatter" : `data-ball-field="${field}"`;
   const id = `editor-parameter-${field}`;
+  // Show the last selectable half step while retaining the numeric entry limit.
+  const trackMax = field === "scatter" ? Math.floor(Number(max.toFixed(10)) / step) * step : max;
   return `<div class="editor-range tablet-range">
-    <span><label for="${id}">${label}</label><small>(${min} – ${max})</small></span>
-    <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" ${binding}>
+    <span><label for="${id}">${label}</label><small>(${min} – ${trackMax})</small></span>
+    <input id="${id}" type="range" min="${min}" max="${trackMax}" step="${step}" value="${value}" ${binding}>
     <input class="tablet-range-value" type="number" inputmode="decimal" aria-label="${label} value"
       data-range-value="${field}" min="${min}" max="${max}" step="${step === 1 ? 1 : 'any'}" value="${value}">
   </div>`;
@@ -158,6 +160,11 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   function renderAimFit(ball) {
     const fit = requestedPositions.has(ball) && aimFits.get(ball);
     if (!fit || fit.reachable) return "";
+    if (tabletMode) {
+      // The flight badge already names misses such as Long, Wide, or Net.
+      if (!fit.result.ok || !Number.isFinite(fit.errorCm)) return "";
+      return `<span class="preview-outcome" role="status">Estimated bounce ${fit.errorCm.toFixed(1)} cm from aim</span>`;
+    }
     const message = Number.isFinite(fit.errorCm)
       ? `Aim unreachable · closest estimate misses by ${fit.errorCm.toFixed(1)} cm`
       : "Aim unreachable · no landing estimate";
@@ -393,10 +400,8 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
           ${tabletRange("Drop", "drop", ball.drop, -10, 10, 0.5)}
           ${tabletRange("Height", "height", ball.height, -50, 100)}
           ${tabletRange("Scatter", "scatter", step.scatter, 0, scatterMaximum, 0.5)}
-          <div class="tablet-timing-row">
-            ${tabletRange("BPM", "bpm", ball.bpm, 30, 90)}
-            ${tabletRange("Reps", "repetitions", ball.repetitions, 1, 100)}
-          </div>
+          ${tabletRange("BPM", "bpm", ball.bpm, 30, 90)}
+          ${tabletRange("Reps", "repetitions", ball.repetitions, 1, 100)}
         </div>` : `<div class="parameter-grid">
           ${rangeControl("Speed", "speed", ball.speed, 0, 10, 0.5)}
           ${rangeControl("Spin", "spin", ball.spin, 0, spinMaximum, 0.5, ` / ${spinMaximum}`)}
