@@ -1269,11 +1269,15 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .editor-tablet-sequence {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
-#editor-dialog .editor-tablet-sequence .placement-picker { margin: 0; }
+#editor-dialog .editor-tablet-sequence .placement-picker {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  margin: 0;
+}
 .tablet-tray-actions { display: flex; gap: 6px; }
 #editor-dialog .editor-tablet-workspace .editor-placement-view:not([hidden]) {
   min-height: 0;
@@ -1350,7 +1354,13 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .editor-tablet-stage .table-landing-zone { inset: 0 0 0 50%; border-top: 0; }
 .editor-tablet-stage .table-label.player { inset: 7px 8px auto auto; }
 
-.tablet-move-controls { display: flex; gap: 6px; margin-block: 4px 12px; }
+#editor-dialog .editor-tablet-stage .tablet-move-controls {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  gap: 5px;
+  place-self: center start;
+}
 #editor-dialog .editor-tablet-stage .tablet-table-display-tools {
   grid-column: 1;
   grid-row: 1;

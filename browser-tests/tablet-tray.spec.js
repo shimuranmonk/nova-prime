@@ -57,7 +57,14 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   expect(spinBounds.y + spinBounds.height).toBeLessThanOrEqual(table.y);
   expect(Math.abs(spinBounds.x + spinBounds.width - (table.x + table.width))).toBeLessThan(3);
   const reorder = await editor.locator(".tablet-move-controls").boundingBox();
-  expect(reorder.y + reorder.height).toBeLessThan((await rows.first().boundingBox()).y);
+  expect(reorder.y + reorder.height).toBeLessThanOrEqual(table.y);
+  expect(Math.abs(reorder.x - table.x)).toBeLessThan(3);
+  expect(Math.abs(reorder.y + reorder.height / 2 - (spinBounds.y + spinBounds.height / 2))).toBeLessThan(2);
+  const trayCenters = await editor.locator(".editor-tablet-sequence button").evaluateAll(buttons => buttons.map(button => {
+    const { y, height } = button.getBoundingClientRect();
+    return y + height / 2;
+  }));
+  expect(Math.max(...trayCenters) - Math.min(...trayCenters)).toBeLessThan(2);
   await expect(spinType).toHaveCSS("background-color", "rgb(255, 212, 59)");
   await expect(spinType).toHaveCSS("color", "rgb(23, 23, 23)");
   await expect(spinType).toHaveAttribute("title", /Topspin/);
