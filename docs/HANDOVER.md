@@ -2,13 +2,13 @@
 
 ## Training source management review
 
-- The review branch `refactor/training-source-management` starts from main `dc59442`. `src/app/music-management.js` renders and binds the Music library and defines the tablet audio and playlist actions. The application shell owns routing, source selection, and the existing shared refresh. A successful tablet source edit returns keyboard focus to the action button when it remains available.
+- Architecture item #4 integrates reviewed branch commit `a033b71` onto main baseline `dc59442`. `src/app/music-management.js` renders and binds the Music library and defines the tablet audio and playlist actions. The application shell owns routing, source selection, and the existing shared refresh. A successful tablet source edit returns keyboard focus to the action button when it remains available.
 - Chromium first checked the main baseline, then verified the candidate at 390 × 844 and 1280 × 800. Checks cover playlist rename, retained selection, mutually exclusive track and playlist highlights, drill-list scroll, and focus after save or cancel. All 251 Node tests, the build verifier, and the 74-file Android ZIP passed.
-- To rerun the focused browser checks, start `python -m http.server 18632 --bind 127.0.0.1` from the repository root on a **fresh local port**, then open `/test/browser/training-sources.html` and check for PASS. The fixture uses local test data and ships outside the production bundle. The broader browser CI suite and physical testing remain open.
+- To rerun the focused browser checks, start `python -m http.server 18632 --bind 127.0.0.1` from the repository root on a **fresh local port**, then open `/test/browser/training-sources.html` and check for PASS. The fixture uses local test data and ships outside the production bundle. The maintainer reports that initial tests show architecture items #3 and #4 working. The broader browser CI suite and physical testing remain open.
 
 ## MSYNC built-in drill references
 
-Training Mode continues to use local edits. MSYNC built-in references continue to resolve from the original catalog. The built-in drill actions dialog and both MSYNC attachment entry points explain this behavior and point to Inline and My Drills for edited settings. A regression test saves an edited built-in program and verifies both resolutions and Inline export. The verified change from `e377ad9` is integrated into GitHub main. All 251 tests passed and the Android ZIP verified. Dashboard extraction remains a separate decision.
+Training Mode continues to use local edits. MSYNC built-in references continue to resolve from the original catalog. The built-in drill actions dialog and both MSYNC attachment entry points explain this behavior and point to Inline and My Drills for edited settings. A regression test saves an edited built-in program and verifies both resolutions and Inline export. The verified change from `e377ad9` is integrated into GitHub main. All 251 tests passed and the Android ZIP verified. The agreed dashboard extraction is recorded above under item #4.
 
 ## P1 and P2 integration · 2026-11-30
 
