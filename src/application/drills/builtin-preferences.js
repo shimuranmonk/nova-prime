@@ -37,26 +37,38 @@ export class BuiltinPreferencesService {
     const updated = { ...drill, programs, robotPosition };
     const validation = validateDrill(updated);
     if (!validation.valid) throw new Error(validation.issues[0].message);
-    const record = await this.store.get("settings", SETTINGS_ID);
-    const orders = { ...record?.randomByLevel };
-    if (Object.keys(randomByLevel).length) orders[drill.id] = { ...orders[drill.id], ...randomByLevel };
-    await this.store.put("settings", {
-      id: SETTINGS_ID,
-      randomByLevel: orders,
-      programsById: { ...record?.programsById, [drill.id]: { programs: structuredClone(programs), robotPosition } },
+    return this.#update((record, save) => {
+      const orders = { ...record?.randomByLevel };
+      if (Object.keys(randomByLevel).length) orders[drill.id] = { ...orders[drill.id], ...randomByLevel };
+      save({
+        id: SETTINGS_ID,
+        randomByLevel: orders,
+        programsById: { ...record?.programsById, [drill.id]: { programs: structuredClone(programs), robotPosition } },
+      });
+      return updated;
     });
-    return updated;
   }
 
   async setRandom(drill, level, enabled) {
     if (!drill || drill.source !== "builtin") throw new Error("Built-in drill required");
-    const record = await this.store.get("settings", SETTINGS_ID);
-    const preferences = { ...record?.randomByLevel };
-    const drillPreferences = { ...(preferences[drill.id] ?? {}) };
-    drillPreferences[levelKey(level)] = Boolean(enabled) && hasMultipleActiveSteps(drill, level);
-    preferences[drill.id] = drillPreferences;
-    await this.store.put("settings", { ...record, id: SETTINGS_ID, randomByLevel: preferences });
-    return preferences;
+    return this.#update((record, save) => {
+      const preferences = { ...record?.randomByLevel };
+      const drillPreferences = { ...(preferences[drill.id] ?? {}) };
+      drillPreferences[levelKey(level)] = Boolean(enabled) && hasMultipleActiveSteps(drill, level);
+      preferences[drill.id] = drillPreferences;
+      save({ ...record, id: SETTINGS_ID, randomByLevel: preferences });
+      return preferences;
+    });
+  }
+
+  #update(transform) {
+    return this.store.mutateCollections(["settings"], ({ settings }) => {
+      const index = settings.findIndex(record => record.id === SETTINGS_ID);
+      return transform(settings[index], record => {
+        if (index < 0) settings.push(record);
+        else settings[index] = record;
+      });
+    });
   }
 
   async reset() {

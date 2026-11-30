@@ -35,6 +35,17 @@ export class MemoryStore {
     this.#collection(name).delete(id);
   }
 
+  async readCollections(names) {
+    return Object.fromEntries(names.map(name => [name, structuredClone([...this.#collection(name).values()])]));
+  }
+
+  async mutateCollections(names, transform) {
+    const collections = Object.fromEntries(names.map(name => [name, structuredClone([...this.#collection(name).values()])]));
+    const result = transform(collections);
+    await this.replaceAll(collections);
+    return result;
+  }
+
   async replaceAll(collections) {
     const replacement = new Map([...this.data].map(([name, values]) => [name, new Map(values)]));
     for (const [name, values] of Object.entries(collections)) {

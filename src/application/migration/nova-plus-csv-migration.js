@@ -158,29 +158,30 @@ export class NovaPlusCsvMigrationService {
 
   async commit(preview) {
     if (!preview?.canCommit || preview.source !== NOVA_PLUS_CSV_MIGRATION) throw new Error("Migration preview is not ready to commit");
-    if (await this.store.get("migrationReceipts", preview.receiptId)) throw new Error("This migration file was already committed");
-    const [storedDrills, receipts] = await Promise.all([this.store.getAll("drills"), this.store.getAll("migrationReceipts")]);
-    const working = clone(storedDrills);
-    const imported = [];
-    for (const raw of preview.candidates) {
-      const groupRecords = working.filter((drill) => drill.group === raw.group && ["custom", "imported"].includes(drill.source));
-      if (groupRecords.length >= 100) throw new Error(`Group ${raw.group} would exceed its 100-drill limit`);
-      const candidate = { ...clone(raw), name: uniqueName(groupRecords, raw.name), sortOrder: groupRecords.length, updatedAt: this.now() };
-      if (working.some((drill) => drill.id === candidate.id)) throw new Error("Migration identity already exists without a receipt");
-      const validation = validateDrill(candidate);
-      if (!validation.valid) throw new Error(`Migration validation failed: ${validation.issues[0]?.message ?? candidate.name}`);
-      working.push(candidate);
-      imported.push(candidate);
-    }
-    const receipt = {
-      id: preview.receiptId,
-      source: preview.source,
-      fingerprint: preview.fingerprint,
-      status: "completed",
-      completedAt: this.now(),
-      counts: { imported: imported.length, excludedRows: preview.excludedRows, rows: preview.rows },
-    };
-    await this.store.replaceAll({ drills: working, migrationReceipts: [...receipts, receipt] });
-    return Object.freeze({ imported: imported.length, drills: Object.freeze(imported), receipt: Object.freeze(receipt) });
+    return this.store.mutateCollections(["drills", "migrationReceipts"], ({ drills, migrationReceipts }) => {
+      if (migrationReceipts.some(item => item.id === preview.receiptId)) throw new Error("This migration file was already committed");
+      const working = drills;
+      const imported = [];
+      for (const raw of preview.candidates) {
+        const groupRecords = working.filter((drill) => drill.group === raw.group && ["custom", "imported"].includes(drill.source));
+        if (groupRecords.length >= 100) throw new Error(`Group ${raw.group} would exceed its 100-drill limit`);
+        const candidate = { ...clone(raw), name: uniqueName(groupRecords, raw.name), sortOrder: groupRecords.length, updatedAt: this.now() };
+        if (working.some((drill) => drill.id === candidate.id)) throw new Error("Migration identity already exists without a receipt");
+        const validation = validateDrill(candidate);
+        if (!validation.valid) throw new Error(`Migration validation failed: ${validation.issues[0]?.message ?? candidate.name}`);
+        working.push(candidate);
+        imported.push(candidate);
+      }
+      const receipt = {
+        id: preview.receiptId,
+        source: preview.source,
+        fingerprint: preview.fingerprint,
+        status: "completed",
+        completedAt: this.now(),
+        counts: { imported: imported.length, excludedRows: preview.excludedRows, rows: preview.rows },
+      };
+      migrationReceipts.push(receipt);
+      return Object.freeze({ imported: imported.length, drills: Object.freeze(imported), receipt: Object.freeze(receipt) });
+    });
   }
 }

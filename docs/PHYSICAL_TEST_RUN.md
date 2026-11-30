@@ -1,6 +1,12 @@
 # Current verification status
 
-## Current Android candidate · 2026-11-30
+## Current Android verification · 2026-11-30
+
+The maintainer reports that Android tests for the P1/P2 candidate appeared all green. The candidate uses the `0.19.4-mission-1-tablet.18` build label. Local checks passed all 250 tests and verified the 73-file Android ZIP. See the [integration handover](HANDOVER.md#p1-and-p2-integration--2026-11-30) for the tested source revision.
+
+Device, browser and individual Android test cases were not supplied. Record physical results separately for Trainer pause, Calibration, MSYNC and any open robot checks.
+
+## Earlier Android candidate · 2026-11-30
 
 **Live training beta. Physical verification remains open.** Version `0.19.4-mission-1-tablet.17` passed local automated, browser, build, and ZIP checks. See the [handover](HANDOVER.md#tablet-mode-beta-handover--2026-11-30) for source and package identity. The Galaxy Tab A check used a 1280 × 800 emulated browser viewport. No live robot was used for this candidate.
 

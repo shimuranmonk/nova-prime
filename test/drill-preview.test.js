@@ -73,3 +73,16 @@ test("response calibration adjusts placement according to ball controls", () => 
   assert.equal(adjusted.xCm, 16);
   assert.equal(adjusted.yCm, 51);
 });
+
+test("offset calibration preserves zero settings and reclassifies off-table landings", () => {
+  const result = { ok: true, outcome: "short", secondBounce: true, xCm: 0, yCm: 60 };
+  const calibrated = applyCalibration(result, { id: "offset", modelParameters: {
+    xOffsetCm: 80, yModel: { speed: 10, height: 15 },
+  } }, { speed: 0, height: 0 });
+  assert.equal(calibrated.yCm, 45);
+  assert.equal(calibrated.ok, false);
+  assert.equal(calibrated.outcome, "side");
+  assert.equal(calibrated.secondBounce, false);
+  assert.equal(applyCalibration(result, { modelParameters: { yOffsetCm: -70 } }).outcome, "long");
+  assert.equal(applyCalibration(result, { modelParameters: { yOffsetCm: 90 } }).outcome, "short");
+});

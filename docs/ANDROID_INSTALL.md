@@ -16,7 +16,7 @@ The app files, modules, styles, license, and notices are served from the same de
 
 ## Upgrading without losing local data
 
-Nova Prime stores data in the browser's IndexedDB database, scoped to the full origin. Before upgrading, export a backup from Nova Prime's Data screen. Stop the local server, then replace the old app files with the extracted contents of the new release ZIP. Keep the browser, server, protocol, hostname, port, and URL path unchanged: `http://127.0.0.1:8080/`. Start the server and reload the same browser URL. Do not clear browser/site data or uninstall the browser. Restore the exported backup only if the data is missing.
+Nova Prime stores data in the browser's IndexedDB database, scoped to the full origin. Before upgrading, export a backup from Nova Prime's Data screen. Stop the local server, then replace the old app files with the extracted contents of the new release ZIP. Keep the browser, server, protocol, hostname, port, and URL path unchanged: `http://127.0.0.1:8080/`. Start the server and reload the same browser URL. Do not clear browser/site data or uninstall the browser. Restore the exported backup only if the data is missing. The Data screen validates the audio and timeline fingerprints and previews record counts before you confirm replacement. Use **Export pre-restore copy** to download the device data saved immediately before the latest successful restore.
 
 The database name `nova_ultimate` remains a compatibility identifier. App upgrades preserve it; do not change the origin or database key as part of routine upgrades. If the server app changes port or URL path, export a backup first; the new origin has separate browser storage and requires importing that backup.
 

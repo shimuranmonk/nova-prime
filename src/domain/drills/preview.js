@@ -173,8 +173,8 @@ export function applyCalibration(result, profile, ball = null) {
   const xModel = parameters.xModel;
   const yModel = parameters.yModel;
   const normalizedDrop = (Number(ball?.drop) || 0) / 10;
-  const normalizedSpeed = ((Number(ball?.speed) || 5) - 5) / 5;
-  const normalizedHeight = ((Number(ball?.height) || 25) - 25) / 75;
+  const normalizedSpeed = ((Number.isFinite(ball?.speed) ? ball.speed : 5) - 5) / 5;
+  const normalizedHeight = ((Number.isFinite(ball?.height) ? ball.height : 25) - 25) / 75;
   const signedSpin = ((Number(ball?.spin) || 0) * (ball?.type === "back" ? -1 : 1)) / 10;
   const xCorrection = xModel
     ? Number(xModel.intercept || 0) + Number(xModel.drop || 0) * normalizedDrop
@@ -182,7 +182,14 @@ export function applyCalibration(result, profile, ball = null) {
   const yCorrection = yModel
     ? Number(yModel.intercept || 0) + Number(yModel.speed || 0) * normalizedSpeed + Number(yModel.height || 0) * normalizedHeight + Number(yModel.spin || 0) * signedSpin
     : Number(parameters.yOffsetCm) || 0;
-  return Object.freeze({ ...result, xCm: result.xCm + xCorrection, yCm: result.yCm + yCorrection, calibrated: true, calibrationProfileId: profile.id });
+  const xCm = result.xCm + xCorrection;
+  const yCm = result.yCm + yCorrection;
+  const miss = Math.abs(xCm) > TABLE_DIMENSIONS.widthCm / 2 ? "side"
+    : yCm < 0 ? "long" : yCm > TABLE_DIMENSIONS.lengthCm / 2 ? "short" : null;
+  return Object.freeze({
+    ...result, xCm, yCm, ok: miss === null, outcome: miss ?? result.outcome,
+    secondBounce: miss === null && result.secondBounce, calibrated: true, calibrationProfileId: profile.id,
+  });
 }
 
 export function previewCalibratedBall(ball, robotPosition, profile) {

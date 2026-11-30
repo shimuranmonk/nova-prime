@@ -1,6 +1,18 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · 2026-11-30 · Tablet Mode beta
+## Current checkpoint · 2026-11-30 · P1 and P2 integration
+
+- **Main update** Integrate the P1 and P2 fixes from tested candidate `c64150e` onto GitHub main baseline `c769750`. Build label `0.19.4-mission-1-tablet.18`.
+- **Verified** All 250 automated tests passed. Chromium covered restore and recovery, concurrent IndexedDB writes, live form limits, and phone and tablet slider labels. The 73-file Android ZIP built and verified. The maintainer reports that Android tests appeared all green. Individual checks and device details were not supplied.
+- **Next action** Record the remaining physical cases in the [verification run sheet](PHYSICAL_TEST_RUN.md) once exercised, including Trainer pause, adaptive Calibration and MSYNC timing. See the [handover](HANDOVER.md#p1-and-p2-integration--2026-11-30).
+
+## P1 engineering checkpoint · 2026-11-30
+
+- **Baseline** GitHub main `c769750` includes the P0 release packaging repair. The P1 candidate builds on that source in `fix/p1-engineering`.
+- **Implemented** Backup preview, linked-record and fingerprint checks, and atomic restore with a pre-restore recovery export. Storage transactions protect drill edits, imports, statistics, and music/MSYNC links. Live Reps and Time accept 1–255. Pause is available for live execution when Trainer dispatches each repetition separately. The editor reports unreachable aims and corrects offset-calibrated bounce classification.
+- **Verification detail** See the [P1 handover](HANDOVER.md#p1-engineering-handover--2026-11-30) and current checkpoint above.
+
+## Tablet Mode checkpoint · 2026-11-30
 
 - **Candidate** `0.19.4-mission-1-tablet.17`. The tested source checkpoint is `7dcb2f9`; the reviewed GitHub main baseline is `d6c963d` (.16).
 - **Implemented** Training Mode keeps Built-in Drills, My Drills, Music Tracks, Playlists, and Validated MSYNC to three visible rows each. Overflow scrolls inside each list with its heading and controls visible. The existing tablet editor, local built-in edits and playlist management are described in the [handover](HANDOVER.md#tablet-mode-beta-handover--2026-11-30) and [editor guide](INTERACTIVE_EDITOR.md#tablet-mode).

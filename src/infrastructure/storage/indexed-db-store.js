@@ -95,14 +95,16 @@ export class IndexedDbStore {
       throw normalizeStorageError(error, "STORAGE_TRANSACTION_OPEN_FAILED");
     }
     const done = transactionDone(transaction);
+    void done.catch(() => {});
     try {
-      operation(transaction);
+      const result = await operation(transaction);
+      await done;
+      return result;
     } catch (error) {
       try { transaction.abort(); } catch {}
       await done.catch(() => {});
       throw normalizeStorageError(error);
     }
-    await done;
   }
 
   async get(name, id) {
@@ -121,6 +123,44 @@ export class IndexedDbStore {
 
   async delete(name, id) {
     await this.#write(name, (transaction) => transaction.objectStore(name).delete(id));
+  }
+
+  async readCollections(names) {
+    const transaction = this.database.transaction(names, "readonly");
+    const values = await Promise.all(names.map(name => requestResult(transaction.objectStore(name).getAll())));
+    return Object.fromEntries(names.map((name, index) => [name, values[index]]));
+  }
+
+  // Keep the transform and write requests in the IndexedDB request callback.
+  async mutateCollections(names, transform) {
+    return this.#write(names, transaction => new Promise((resolve, reject) => {
+      const stores = names.map(name => transaction.objectStore(name));
+      const original = new Map();
+      for (const store of stores) {
+        const request = store.getAll();
+        request.addEventListener("error", () => reject(request.error), { once: true });
+        request.addEventListener("success", () => {
+          original.set(store.name, request.result);
+          if (original.size !== stores.length) return;
+          try {
+            const collections = Object.fromEntries(names.map(name => [name, [...original.get(name)]]));
+            const result = transform(collections);
+            for (const target of stores) {
+              const before = new Map(original.get(target.name).map(record => [record.id, record]));
+              for (const record of collections[target.name]) {
+                if (before.get(record.id) !== record) target.put(record);
+                before.delete(record.id);
+              }
+              for (const id of before.keys()) target.delete(id);
+            }
+            resolve(result);
+          } catch (error) {
+            transaction.abort();
+            reject(error);
+          }
+        }, { once: true });
+      }
+    }));
   }
 
   async replaceAll(collections) {

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BACKUP_FORMAT, createBackup, restoreBackup, validateBackup } from "../src/application/backup/backup-service.js";
+import { BACKUP_FORMAT, createBackup, exportRestoreRecovery, prepareBackupRestore, restoreBackup, validateBackup } from "../src/application/backup/backup-service.js";
 import { createSessionRecord } from "../src/domain/statistics/schema.js";
 import { MemoryStore } from "../src/infrastructure/storage/memory-store.js";
+import { sha256Hex } from "../src/application/music/music-library-service.js";
+import { BallStatistics } from "../src/application/ball-statistics.js";
+import { CustomDrillService } from "../src/application/drills/custom-drill-service.js";
 import { createTrack } from "../src/domain/music/schema.js";
 
 test("memory storage isolates written and returned records", async () => {
@@ -32,7 +35,8 @@ test("backup round trip restores all validated collections", async () => {
 });
 
 test("backup round trip preserves playable audio blobs", async () => {
-  const track = createTrack({ displayName: "Warmup", byteSize: 5, durationMs: 1000, sha256: "a".repeat(64), audioBlob: new Blob(["audio"], { type: "audio/mpeg" }) });
+  const audioBlob = new Blob(["audio"], { type: "audio/mpeg" });
+  const track = createTrack({ displayName: "Warmup", byteSize: 5, durationMs: 1000, sha256: await sha256Hex(audioBlob), audioBlob });
   const backup = await createBackup(new MemoryStore({ tracks: [track] }));
   assert.equal(backup.collections.tracks[0].audioEncoding, "base64");
   const target = new MemoryStore();
@@ -66,4 +70,38 @@ test("backup validation rejects missing and unknown collections", async () => {
   const withUnknown = await createBackup(new MemoryStore());
   withUnknown.collections.unexpected = [];
   assert.throws(() => validateBackup(withUnknown), /unknown collection/);
+});
+
+test("restore preview rejects broken links and modified audio before replacing data", async () => {
+  const audioBlob = new Blob(["audio"], { type: "audio/mpeg" });
+  const track = createTrack({ id: "track", byteSize: 5, durationMs: 1000, sha256: await sha256Hex(audioBlob), audioBlob });
+  const incoming = new MemoryStore({ tracks: [track], playlists: [{ id: "list", name: "List", items: [{ trackId: "track", order: 0 }] }] });
+  const backup = await createBackup(incoming);
+  const missing = structuredClone(backup);
+  missing.collections.tracks = [];
+  await assert.rejects(() => prepareBackupRestore(missing), /references missing audio/);
+  const corrupt = structuredClone(backup);
+  corrupt.collections.tracks[0].audioBase64 = btoa("other");
+  await assert.rejects(() => prepareBackupRestore(corrupt), /fingerprint mismatch/);
+
+  const target = new MemoryStore({ settings: [{ id: "theme", value: "dark" }] });
+  const preview = await prepareBackupRestore(backup);
+  assert.equal(preview.counts.tracks, 1);
+  assert.equal((await target.get("settings", "theme")).value, "dark");
+  await preview.apply(target);
+  assert.equal(await target.get("settings", "theme"), undefined);
+  const recovery = await exportRestoreRecovery(target);
+  assert.equal(recovery.collections.settings[0].value, "dark");
+});
+
+test("concurrent drill creates and statistics writers preserve both writes", async () => {
+  const store = new MemoryStore();
+  const drills = await Promise.all([
+    new CustomDrillService(store).create({ name: "Practice" }),
+    new CustomDrillService(store).create({ name: "Practice" }),
+  ]);
+  assert.deepEqual(drills.map(drill => [drill.name, drill.sortOrder]), [["Practice", 0], ["Practice 2", 1]]);
+  const first = new BallStatistics(store);
+  await Promise.all([first.completed(3), new BallStatistics(store).completed(5)]);
+  assert.deepEqual(await first.totals(), { id: "ball-statistics", balls: 8, drills: 2 });
 });

@@ -3,6 +3,7 @@ import { validateCalibrationProfile } from "../../domain/calibration/schema.js";
 import { validateDrill } from "../../domain/drills/validation.js";
 import { validateMsyncAttachment } from "../../domain/msync/schema.js";
 import { validatePlaylist, validateTrack } from "../../domain/music/schema.js";
+import { sha256Hex } from "../music/music-library-service.js";
 import { validateSessionRecord } from "../../domain/statistics/schema.js";
 
 export const BACKUP_FORMAT = "nova-prime-backup";
@@ -46,6 +47,7 @@ async function serializeTrack(track) {
 function restoreTrack(track) {
   const binary = atob(track.audioBase64);
   const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  if (!bytes.length || bytes.length !== track.byteSize) throw new Error(`Audio size mismatch for ${track.displayName}`);
   const restored = { ...track, audioBlob: new Blob([bytes], { type: track.mimeType }) };
   delete restored.audioEncoding;
   delete restored.audioBase64;
@@ -53,11 +55,8 @@ function restoreTrack(track) {
 }
 
 export async function createBackup(store, { now = () => new Date().toISOString() } = {}) {
-  const collections = {};
-  for (const name of BACKUP_STORES) {
-    const values = await store.getAll(name);
-    collections[name] = name === "tracks" ? await Promise.all(values.map(serializeTrack)) : values;
-  }
+  const collections = await store.readCollections(BACKUP_STORES);
+  collections.tracks = await Promise.all(collections.tracks.map(serializeTrack));
   return Object.freeze({
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -85,13 +84,60 @@ export function validateBackup(backup) {
     if (ids.size !== values.length) throw new Error(`Backup collection ${name} contains duplicate ids`);
     normalized[name] = values.map((value) => structuredClone(value));
   }
+  const tracks = new Map(normalized.tracks.map(track => [track.id, track]));
+  const attachments = new Map(normalized.msyncAttachments.map(item => [item.id, item]));
+  for (const playlist of normalized.playlists) {
+    if (playlist.items.some(item => !tracks.has(item.trackId))) throw new Error(`Playlist “${playlist.name}” references missing audio`);
+  }
+  for (const track of tracks.values()) {
+    if (track.msyncAttachmentId != null && attachments.get(track.msyncAttachmentId)?.trackId !== track.id) {
+      throw new Error(`MSYNC attachment is missing or mismatched for ${track.displayName}`);
+    }
+  }
+  for (const item of attachments.values()) {
+    if (tracks.get(item.trackId)?.msyncAttachmentId !== item.id) throw new Error(`MSYNC attachment ${item.id} references missing or mismatched audio`);
+  }
   return normalized;
 }
 
-export async function restoreBackup(store, backup) {
+export async function prepareBackupRestore(backup) {
   const collections = validateBackup(backup);
-  collections.tracks = collections.tracks.map(restoreTrack);
-  await store.replaceAll(collections);
+  collections.tracks = await Promise.all(collections.tracks.map(async track => {
+    const restored = restoreTrack(track);
+    if (await sha256Hex(restored.audioBlob) !== track.sha256.toLowerCase()) throw new Error(`Audio fingerprint mismatch for ${track.displayName}`);
+    return restored;
+  }));
+  const tracks = new Map(collections.tracks.map(track => [track.id, track]));
+  await Promise.all(collections.msyncAttachments.map(async item => {
+    const fingerprint = await sha256Hex(new Blob([item.sourceText], { type: "text/plain" }));
+    if (fingerprint !== item.sourceSha256.toLowerCase()) throw new Error(`MSYNC source fingerprint mismatch for ${item.sourceFilename}`);
+    if (item.parsed.audio?.sha256?.toLowerCase() !== tracks.get(item.trackId).sha256.toLowerCase()) {
+      throw new Error(`MSYNC audio fingerprint mismatch for ${item.sourceFilename}`);
+    }
+  }));
   const counts = Object.fromEntries(Object.entries(collections).map(([name, values]) => [name, values.length]));
-  return Object.freeze({ restored: Object.values(counts).reduce((total, count) => total + count, 0), counts });
+  return Object.freeze({
+    counts,
+    async apply(store) {
+      await store.mutateCollections([...BACKUP_STORES, "backups"], current => {
+        const previous = Object.fromEntries(BACKUP_STORES.map(name => [name, current[name]]));
+        current.backups = [...current.backups.filter(item => item.id !== "before-restore"), {
+          id: "before-restore", createdAt: new Date().toISOString(), collections: previous,
+        }];
+        Object.assign(current, collections);
+      });
+      return Object.freeze({ restored: Object.values(counts).reduce((total, count) => total + count, 0), counts });
+    },
+  });
+}
+
+export async function exportRestoreRecovery(store) {
+  const recovery = await store.get("backups", "before-restore");
+  if (!recovery) throw new Error("No previous restore recovery copy is available");
+  const collections = { ...recovery.collections, tracks: await Promise.all(recovery.collections.tracks.map(serializeTrack)) };
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, createdAt: recovery.createdAt, collections };
+}
+
+export async function restoreBackup(store, backup) {
+  return (await prepareBackupRestore(backup)).apply(store);
 }

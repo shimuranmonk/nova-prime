@@ -49,15 +49,15 @@ function programCopy(program) {
 
 function outcomeLabel(result) {
   if (result.ok) return result.secondBounce ? "Short · second bounce on table" : "In · single bounce";
-  return ({ net: "Net", long: "Long", side: "Wide", short: "Short", noserve: "Not a serve · lower Height or Speed" })[result.outcome] ?? "Outside preview";
+  return ({ net: "Net", long: "Long", side: "Wide", wide: "Wide", short: "Short", noserve: "Not a serve · lower Height or Speed" })[result.outcome] ?? "Outside preview";
 }
 
 function rangeControl(label, field, value, minimum, maximum, step = 1, suffix = "") {
   return `
-    <label class="editor-range">
-      <span>${label}<output>${escapeHtml(value)}${suffix}</output></span>
-      <input type="range" min="${minimum}" max="${maximum}" step="${step}" value="${escapeHtml(value)}" data-ball-field="${field}">
-    </label>`;
+    <div class="editor-range">
+      <span><label for="editor-parameter-${field}">${escapeHtml(label)}</label><output>${escapeHtml(value)}${suffix}</output></span>
+      <input id="editor-parameter-${field}" type="range" min="${minimum}" max="${maximum}" step="${step}" value="${escapeHtml(value)}" data-ball-field="${field}">
+    </div>`;
 }
 
 const editorIcons = {
@@ -115,6 +115,15 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   let tabletMode = false;
   let calibration = null;
   let requestedPositions = new WeakMap();
+  const aimFits = new WeakMap();
+  function renderAimFit(ball) {
+    const fit = requestedPositions.has(ball) && aimFits.get(ball);
+    if (!fit || fit.reachable) return "";
+    const message = Number.isFinite(fit.errorCm)
+      ? `Aim unreachable · closest estimate misses by ${fit.errorCm.toFixed(1)} cm`
+      : "Aim unreachable · no landing estimate";
+    return `<span class="preview-outcome warning" role="status">${message}</span>`;
+  }
   let bulkEditing = false;
   let copyMessage = "";
   let copyFallback = "";
@@ -234,12 +243,13 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
           <div class="table-ruler-x" aria-hidden="true">${tabletMode ? landscapeDepthTicks : horizontalTicks}<strong class="placement-coordinate-value coordinate-x" style="left:${display.x}%">${(tabletMode ? point.yCm : point.xCm).toFixed(0)}</strong></div>
           <div class="placement-height-tools">
             ${tabletMode ? "" : `<button class="editor-icon-action serve-toggle" type="button" data-placement-serve aria-pressed="${serve}" aria-label="Serve ball" title="${serve ? "Switch to normal ball" : "Switch to serve ball"}">${editorIcon("serve")}</button>`}
-            <label class="height-adjuster"><span>Height</span><input type="range" min="-50" max="100" step="1" value="${selectedStep.variants[selectedVariant].height}" data-ball-field="height"><output>${selectedStep.variants[selectedVariant].height}</output></label>
+            <div class="height-adjuster"><label for="editor-placement-height">Height</label><input id="editor-placement-height" type="range" min="-50" max="100" step="1" value="${selectedStep.variants[selectedVariant].height}" data-ball-field="height"><output>${selectedStep.variants[selectedVariant].height}</output></div>
           </div>
         </div>
         ${tabletMode ? "</div>" : ""}
         ${tabletMode ? "" : `<div class="placement-bottom">
           ${renderPlacementReadout(point)}
+          ${renderAimFit(selectedStep.variants[selectedVariant])}
           ${editorTab === "placement" ? renderEditorActions(valid, true) : ""}
         </div>`}
 
@@ -292,7 +302,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
           <button type="button" data-step-duplicate ${program.steps.length >= DRILL_STEP_LIMIT ? "disabled" : ""}>Duplicate</button>
           <button type="button" class="danger-button" data-step-delete ${canDeleteStep(program, step) ? "" : "disabled"}>Delete</button>
         </div>
-        <label class="editor-range"><span>Scatter<output>${step.scatter}</output></span><input type="range" min="0" max="${scatterMaximum}" step="0.5" value="${Math.min(step.scatter, scatterMaximum)}" data-step-scatter></label>
+        <div class="editor-range"><span><label for="editor-step-scatter">Scatter</label><output>${step.scatter}</output></span><input id="editor-step-scatter" type="range" min="0" max="${scatterMaximum}" step="0.5" value="${Math.min(step.scatter, scatterMaximum)}" data-step-scatter></div>
         <div class="variant-heading">${tabletMode ? "" : `<div class="variant-tabs" role="tablist" aria-label="Ball variants">${step.variants.map((_, index) => `<button type="button" role="tab" data-editor-variant="${index}" class="${index === activeVariant ? "selected" : ""}" aria-selected="${index === activeVariant}">Ball ${ballLabel(stepIndex, index, step.variants.length)}</button>`).join("")}</div>`}
         <div class="ball-kind" role="group" aria-label="Spin type"><button type="button" data-ball-type="top" class="${ball.type === "top" ? "selected" : ""}" aria-pressed="${ball.type === "top"}">Topspin</button><button type="button" data-ball-type="back" class="${ball.type === "back" ? "selected" : ""}" aria-pressed="${ball.type === "back"}">Backspin</button></div></div>
         <div class="parameter-grid${tabletMode ? " tablet-single-ball-fields" : ""}">
@@ -337,6 +347,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       ${target ? renderPlacementReadout(tablePointFromPosition(target), "Aim")
         : firstBounce ? renderPlacementReadout(result, "First bounce") : ""}
       ${renderPreviewOutcome(result, flight)}
+      ${renderAimFit(ball)}
     </div>`;
   }
 
@@ -448,9 +459,10 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     if (!step) return;
     const target = { x: clamp(position.x, 2, 98), y: clamp(position.y, 52, 98) };
     const point = tablePointFromPosition(target);
-    const fit = fitBallToTarget(step.variants[activeVariant], point, draft.robotPosition, { scatter: step.scatter, calibration });
+    const fit = fitBallToTarget(step.variants[activeVariant], point, draft.robotPosition, { scatter: step.scatter, calibration: placementProfile() });
     step.variants[activeVariant] = mutableBall(fit.ball);
     requestedPositions.set(step.variants[activeVariant], target);
+    aimFits.set(step.variants[activeVariant], fit);
     markDirty();
     render();
   }
@@ -512,7 +524,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     const field = input.dataset.ballField;
     const value = currentStep().variants[activeVariant][field];
     const step = field === "bpm" || field === "repetitions" ? 1 : "any";
-    const label = input.closest("label").querySelector("span").firstChild.textContent.trim();
+    const label = input.labels[0].textContent.trim();
     input.value = value;
     const prompt = document.createElement("dialog");
     prompt.className = "drill-dialog editor-name-prompt editor-value-prompt";

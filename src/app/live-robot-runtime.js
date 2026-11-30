@@ -1,3 +1,4 @@
+import { LIVE_TRAINING_MAX_AMOUNT, usesTrainerSeries } from "../application/live-training-options.js";
 import { confirmAction } from "./themed-dialog.js";
 import { BALL_LIMITS, BALL_TYPES, spinLimitForSpeed } from "../domain/drills/schema.js";
 import { remoteStartMode } from "./remote-button.js";
@@ -380,14 +381,16 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
     } else {
       const form = new FormData(document.querySelector("#session-form"));
       const amount = Number(form.get("amount"));
-      const pauseSeconds = Number(form.get("pause"));
-      if (mode === "time" && amount > 255) throw new Error("Time sessions are limited to 255 seconds per robot command. Set a shorter duration.");
+      if (!Number.isInteger(amount) || amount < 1 || amount > LIVE_TRAINING_MAX_AMOUNT) {
+        throw new Error(`Enter a whole ${mode === "time" ? "duration in seconds" : "repetition count"} from 1 to ${LIVE_TRAINING_MAX_AMOUNT}.`);
+      }
+      const trainerSeries = usesTrainerSeries(program, {
+        trainer: bridge.uiState.trainerRepetitionLogic, randomOrder: bridge.randomOrderFor(drill),
+      });
+      const pauseSeconds = trainerSeries ? Number(form.get("pause")) : 0;
       bridge.uiState.amount = amount;
-      bridge.uiState.pauseSeconds = pauseSeconds;
       spec = bridge.createSessionSpec({ mode, level: bridge.uiState.level, drillId: drill.id, randomOrder: bridge.randomOrderFor(drill), repetitions: mode === "reps" ? amount : 10, durationSeconds: mode === "time" ? amount : 60, pauseSeconds });
-      const enabledSteps = program.steps.filter(step => step.enabled);
-      if (bridge.uiState.trainerRepetitionLogic === true &&
-          (spec.randomOrder || enabledSteps.some(step => step.variants.length > 1 || step.scatter > 0))) {
+      if (trainerSeries) {
         const options = { mode: "combos", amount: 1, randomOrder: spec.randomOrder, firmwareRandomOrder: false, random };
         initialPacket = encodeDrillPacket(program, options);
         series = { options, completedBalls: 0, remainingMs: spec.durationSeconds * 1000,
@@ -398,7 +401,6 @@ export function mountLiveRobotControls(bridge, { testOnly = globalThis.NOVA_PRIM
         });
       }
     }
-    if (mode === "reps" && bridge.uiState.amount > 255) throw new Error("Repetitions are limited to 255 per robot command.");
     const predictableCount = !series || program.steps.filter(step => step.enabled).every(step =>
       step.variants.every(ball => ball.repetitions === step.variants[0].repetitions));
     const ballCount = mode === "reps" && predictableCount ? countPacketBalls(initialPacket, spec.repetitions) : 0;

@@ -56,10 +56,22 @@ export class CustomDrillService {
 
   async list(group = null) {
     if (group != null) assertGroup(group);
-    const records = (await this.store.getAll("drills")).filter((drill) => CUSTOM_GROUPS.includes(drill.group) && ["custom", "imported"].includes(drill.source));
+    return this.#list(await this.store.getAll("drills"), group);
+  }
+
+  #list(records, group = null) {
     return records
-      .filter((drill) => group == null || drill.group === group)
+      .filter(drill => CUSTOM_GROUPS.includes(drill.group) && ["custom", "imported"].includes(drill.source))
+      .filter(drill => group == null || drill.group === group)
       .sort((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) || String(a.createdAt).localeCompare(String(b.createdAt)));
+  }
+
+  #mutate(operation) {
+    return this.store.mutateCollections(["drills"], ({ drills }) => operation(drills));
+  }
+
+  #find(records, id) {
+    return records.find(drill => drill.id === id && CUSTOM_GROUPS.includes(drill.group));
   }
 
   async get(id) {
@@ -82,79 +94,89 @@ export class CustomDrillService {
   }
 
   async create({ name = "New drill", group = "A", robotPosition = "middle", random = false, programs } = {}) {
-    assertGroup(group);
-    const groupDrills = await this.list(group);
-    if (groupDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${group} already contains ${MAX_CUSTOM_DRILLS_PER_GROUP} drills`);
-    const timestamp = this.now();
-    const drill = {
-      schemaVersion: DRILL_SCHEMA_VERSION,
-      id: this.idFactory("drill"),
-      source: "custom",
-      builtinKey: null,
-      name: this.#uniqueName(groupDrills, name),
-      group,
-      robotPosition,
-      random,
-      programs: programs ? clone(programs) : defaultPrograms(this.idFactory),
-      sortOrder: groupDrills.length,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    };
-    await this.#put(drill);
-    return drill;
+    return this.#mutate(records => {
+      assertGroup(group);
+      const groupDrills = this.#list(records, group);
+      if (groupDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${group} already contains ${MAX_CUSTOM_DRILLS_PER_GROUP} drills`);
+      const timestamp = this.now();
+      const drill = {
+        schemaVersion: DRILL_SCHEMA_VERSION,
+        id: this.idFactory("drill"),
+        source: "custom",
+        builtinKey: null,
+        name: this.#uniqueName(groupDrills, name),
+        group,
+        robotPosition,
+        random,
+        programs: programs ? clone(programs) : defaultPrograms(this.idFactory),
+        sortOrder: groupDrills.length,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      this.#put(records, drill);
+      return drill;
+    });
   }
 
   async update(id, changes = {}) {
-    const drill = await this.get(id);
-    if (!drill) throw new Error("Custom drill was not found");
-    const targetGroup = changes.group ?? drill.group;
-    assertGroup(targetGroup);
-    const targetDrills = (await this.list(targetGroup)).filter((entry) => entry.id !== id);
-    if (targetGroup !== drill.group && targetDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${targetGroup} already contains ${MAX_CUSTOM_DRILLS_PER_GROUP} drills`);
-    const updated = {
-      ...drill,
-      name: this.#uniqueName(targetDrills, changes.name ?? drill.name),
-      group: targetGroup,
-      robotPosition: changes.robotPosition ?? drill.robotPosition,
-      sortOrder: targetGroup === drill.group ? drill.sortOrder : targetDrills.length,
-      updatedAt: this.now(),
-    };
-    await this.#put(updated);
-    if (targetGroup !== drill.group) await this.#compactGroup(drill.group);
-    return updated;
+    return this.#mutate(records => {
+      const drill = this.#find(records, id);
+      if (!drill) throw new Error("Custom drill was not found");
+      const targetGroup = changes.group ?? drill.group;
+      assertGroup(targetGroup);
+      const targetDrills = (this.#list(records, targetGroup)).filter((entry) => entry.id !== id);
+      if (targetGroup !== drill.group && targetDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${targetGroup} already contains ${MAX_CUSTOM_DRILLS_PER_GROUP} drills`);
+      const updated = {
+        ...drill,
+        name: this.#uniqueName(targetDrills, changes.name ?? drill.name),
+        group: targetGroup,
+        robotPosition: changes.robotPosition ?? drill.robotPosition,
+        sortOrder: targetGroup === drill.group ? drill.sortOrder : targetDrills.length,
+        updatedAt: this.now(),
+      };
+      this.#put(records, updated);
+      if (targetGroup !== drill.group) this.#compactGroup(records, drill.group);
+      return updated;
+    });
   }
 
   async saveEditor(id, { programs, random, robotPosition, name }) {
-    const drill = await this.get(id);
-    if (!drill) throw new Error("Custom drill was not found");
-    const updated = {
-      ...drill,
-      name: name == null || name === drill.name ? drill.name
-        : this.#uniqueName((await this.list(drill.group)).filter((entry) => entry.id !== id), name),
-      programs: clone(programs),
-      random: Boolean(random),
-      robotPosition: robotPosition ?? drill.robotPosition,
-      updatedAt: this.now(),
-    };
-    await this.#put(updated);
-    return updated;
+    return this.#mutate(records => {
+      const drill = this.#find(records, id);
+      if (!drill) throw new Error("Custom drill was not found");
+      const updated = {
+        ...drill,
+        name: name == null || name === drill.name ? drill.name
+          : this.#uniqueName((this.#list(records, drill.group)).filter((entry) => entry.id !== id), name),
+        programs: clone(programs),
+        random: Boolean(random),
+        robotPosition: robotPosition ?? drill.robotPosition,
+        updatedAt: this.now(),
+      };
+      this.#put(records, updated);
+      return updated;
+    });
   }
 
   async duplicate(id, targetGroup = null) {
-    const source = await this.get(id);
-    if (!source) throw new Error("Custom drill was not found");
-    return this.#copyDrill(source, targetGroup ?? source.group, `${source.name} copy`);
+    return this.#mutate(records => {
+      const source = this.#find(records, id);
+      if (!source) throw new Error("Custom drill was not found");
+      return this.#copyDrill(records, source, targetGroup ?? source.group, `${source.name} copy`);
+    });
   }
 
   async saveEditorAs(id, { name, programs, random, robotPosition }) {
-    const source = await this.get(id);
-    if (!source) throw new Error("Custom drill was not found");
-    return this.#copyDrill({ ...source, programs, random, robotPosition }, source.group, name);
+    return this.#mutate(records => {
+      const source = this.#find(records, id);
+      if (!source) throw new Error("Custom drill was not found");
+      return this.#copyDrill(records, { ...source, programs, random, robotPosition }, source.group, name);
+    });
   }
 
-  async #copyDrill(source, group, name) {
+  #copyDrill(records, source, group, name) {
     assertGroup(group);
-    const groupDrills = await this.list(group);
+    const groupDrills = this.#list(records, group);
     if (groupDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${group} already contains ${MAX_CUSTOM_DRILLS_PER_GROUP} drills`);
     const timestamp = this.now();
     const copy = {
@@ -168,45 +190,51 @@ export class CustomDrillService {
       createdAt: timestamp,
       updatedAt: timestamp,
     };
-    await this.#put(copy);
+    this.#put(records, copy);
     return copy;
   }
 
   async copyBuiltin(source, group = "A", name = source.name) {
-    assertGroup(group);
-    const records = await this.list(group);
-    if (records.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${group} is full`);
-    const timestamp = this.now();
-    const copy = { ...clone(source), schemaVersion: DRILL_SCHEMA_VERSION,
-      id: this.idFactory("drill"), source: "custom", builtinKey: null,
-      name: this.#uniqueName(records, source.name), group,
-      programs: regenerateStepIds(source.programs, this.idFactory),
-      sortOrder: records.length, createdAt: timestamp, updatedAt: timestamp };
-    await this.#put(copy);
-    return copy;
+    return this.#mutate(records => {
+      assertGroup(group);
+      const groupDrills = this.#list(records, group);
+      if (groupDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${group} is full`);
+      const timestamp = this.now();
+      const copy = { ...clone(source), schemaVersion: DRILL_SCHEMA_VERSION,
+        id: this.idFactory("drill"), source: "custom", builtinKey: null,
+        name: this.#uniqueName(groupDrills, name), group,
+        programs: regenerateStepIds(source.programs, this.idFactory),
+        sortOrder: groupDrills.length, createdAt: timestamp, updatedAt: timestamp };
+      this.#put(records, copy);
+      return copy;
+    });
   }
 
   async delete(id) {
-    const drill = await this.get(id);
-    if (!drill) return false;
-    await this.store.delete("drills", id);
-    await this.#compactGroup(drill.group);
-    return true;
+    return this.#mutate(records => {
+      const drill = this.#find(records, id);
+      if (!drill) return false;
+      records.splice(records.indexOf(drill), 1);
+      this.#compactGroup(records, drill.group);
+      return true;
+    });
   }
 
   async move(id, direction) {
-    if (![1, -1].includes(direction)) throw new Error("Move direction must be -1 or 1");
-    const drill = await this.get(id);
-    if (!drill) throw new Error("Custom drill was not found");
-    const all = await this.list();
-    const group = all.filter((entry) => entry.group === drill.group);
-    const index = group.findIndex((entry) => entry.id === id);
-    const target = index + direction;
-    if (target < 0 || target >= group.length) return false;
-    [group[index], group[target]] = [group[target], group[index]];
-    const reordered = new Map(group.map((entry, order) => [entry.id, { ...entry, sortOrder: order, updatedAt: this.now() }]));
-    await this.store.replaceAll({ drills: all.map((entry) => reordered.get(entry.id) ?? entry) });
-    return true;
+    return this.#mutate(records => {
+      if (![1, -1].includes(direction)) throw new Error("Move direction must be -1 or 1");
+      const drill = this.#find(records, id);
+      if (!drill) throw new Error("Custom drill was not found");
+      const all = this.#list(records);
+      const group = all.filter((entry) => entry.group === drill.group);
+      const index = group.findIndex((entry) => entry.id === id);
+      const target = index + direction;
+      if (target < 0 || target >= group.length) return false;
+      [group[index], group[target]] = [group[target], group[index]];
+      const reordered = new Map(group.map((entry, order) => [entry.id, { ...entry, sortOrder: order, updatedAt: this.now() }]));
+      for (const entry of reordered.values()) this.#put(records, entry);
+      return true;
+    });
   }
 
   async export(ids = null) {
@@ -221,33 +249,35 @@ export class CustomDrillService {
   }
 
   async import(payload) {
-    if (!payload || ![CUSTOM_DRILL_FORMAT, ...LEGACY_CUSTOM_DRILL_FORMATS].includes(payload.format) || payload.version !== CUSTOM_DRILL_FORMAT_VERSION || !Array.isArray(payload.drills)) {
-      throw new Error("Unsupported Nova Prime drill file");
-    }
-    const existing = await this.list();
-    const working = clone(existing);
-    const ids = new Set(working.map((drill) => drill.id));
-    const added = [];
-    for (const raw of payload.drills) {
-      const candidate = clone(raw);
-      if (!CUSTOM_GROUPS.includes(candidate.group)) throw new Error("Imported drill has an invalid group");
-      if (!["custom", "imported"].includes(candidate.source)) throw new Error("Imported file contains a non-custom drill");
-      const groupDrills = working.filter((drill) => drill.group === candidate.group);
-      if (groupDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${candidate.group} already contains ${MAX_CUSTOM_DRILLS_PER_GROUP} drills`);
-      if (ids.has(candidate.id) || typeof candidate.id !== "string" || !candidate.id) candidate.id = this.idFactory("drill");
-      candidate.source = "imported";
-      candidate.name = this.#uniqueName(groupDrills, candidate.name);
-      candidate.sortOrder = groupDrills.length;
-      candidate.createdAt = candidate.createdAt || this.now();
-      candidate.updatedAt = this.now();
-      const validation = validateDrill(candidate);
-      if (!validation.valid) throw new Error(`Invalid imported drill ${candidate.name}: ${validation.issues[0]?.message ?? "validation failed"}`);
-      ids.add(candidate.id);
-      working.push(candidate);
-      added.push(candidate);
-    }
-    await this.store.replaceAll({ drills: working });
-    return { added: added.length, drills: added };
+    return this.#mutate(records => {
+      if (!payload || ![CUSTOM_DRILL_FORMAT, ...LEGACY_CUSTOM_DRILL_FORMATS].includes(payload.format) || payload.version !== CUSTOM_DRILL_FORMAT_VERSION || !Array.isArray(payload.drills)) {
+        throw new Error("Unsupported Nova Prime drill file");
+      }
+      const existing = this.#list(records);
+      const working = clone(existing);
+      const ids = new Set(records.map((drill) => drill.id));
+      const added = [];
+      for (const raw of payload.drills) {
+        const candidate = clone(raw);
+        if (!CUSTOM_GROUPS.includes(candidate.group)) throw new Error("Imported drill has an invalid group");
+        if (!["custom", "imported"].includes(candidate.source)) throw new Error("Imported file contains a non-custom drill");
+        const groupDrills = working.filter((drill) => drill.group === candidate.group);
+        if (groupDrills.length >= MAX_CUSTOM_DRILLS_PER_GROUP) throw new Error(`Group ${candidate.group} already contains ${MAX_CUSTOM_DRILLS_PER_GROUP} drills`);
+        if (ids.has(candidate.id) || typeof candidate.id !== "string" || !candidate.id) candidate.id = this.idFactory("drill");
+        candidate.source = "imported";
+        candidate.name = this.#uniqueName(groupDrills, candidate.name);
+        candidate.sortOrder = groupDrills.length;
+        candidate.createdAt = candidate.createdAt || this.now();
+        candidate.updatedAt = this.now();
+        const validation = validateDrill(candidate);
+        if (!validation.valid) throw new Error(`Invalid imported drill ${candidate.name}: ${validation.issues[0]?.message ?? "validation failed"}`);
+        ids.add(candidate.id);
+        working.push(candidate);
+        added.push(candidate);
+      }
+      records.push(...added);
+      return { added: added.length, drills: added };
+    });
   }
 
   #uniqueName(records, value) {
@@ -260,16 +290,17 @@ export class CustomDrillService {
     }
   }
 
-  async #put(drill) {
+  #put(records, drill) {
     const validation = validateDrill(drill);
     if (!validation.valid) throw new Error(validation.issues[0]?.message ?? "Custom drill validation failed");
-    await this.store.put("drills", drill);
+    const index = records.findIndex(entry => entry.id === drill.id);
+    if (index < 0) records.push(drill);
+    else records[index] = drill;
   }
 
-  async #compactGroup(group) {
-    const all = await this.list();
-    let order = 0;
-    const compacted = all.map((drill) => drill.group === group ? { ...drill, sortOrder: order++ } : drill);
-    await this.store.replaceAll({ drills: compacted });
+  #compactGroup(records, group) {
+    this.#list(records, group).forEach((drill, sortOrder) => {
+      this.#put(records, { ...drill, sortOrder });
+    });
   }
 }

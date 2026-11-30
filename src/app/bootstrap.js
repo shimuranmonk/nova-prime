@@ -1,8 +1,9 @@
+import { LIVE_TRAINING_MAX_AMOUNT, usesTrainerSeries } from "../application/live-training-options.js";
 import { confirmAction, showCopyValue } from "./themed-dialog.js";
 import { createRemotePressHandler, learnRemoteKey, matchesRemoteKey, remoteStartMode, submitRemoteStart } from "./remote-button.js";
 import { BallStatistics } from "../application/ball-statistics.js";
 import { updateSessionScreen } from "./session-screen.js";
-import { createBackup, restoreBackup } from "../application/backup/backup-service.js";
+import { createBackup, exportRestoreRecovery, prepareBackupRestore } from "../application/backup/backup-service.js";
 import { CalibrationService } from "../application/calibration/calibration-service.js";
 import { CUSTOM_GROUPS, CustomDrillService } from "../application/drills/custom-drill-service.js";
 import { BuiltinPreferencesService, builtinRandomOrder } from "../application/drills/builtin-preferences.js";
@@ -471,6 +472,10 @@ function setupCard(session) {
   const locked = session.state !== SESSION_STATES.IDLE;
   const amountLabel = uiState.mode === "time" ? "Duration (s)" : "Count";
   const selectedDrill = resolveDrill(uiState.drillId);
+  const live = FEATURE_FLAGS.robot || globalThis.NOVA_PRIME_FULL_TEST_BUILD === true;
+  const showPause = !live || usesTrainerSeries(programForDrill(selectedDrill), {
+    trainer: uiState.trainerRepetitionLogic, randomOrder: randomOrderFor(selectedDrill),
+  });
   const music = selectedMusicSummary();
   const msync = selectedMsync();
   const sourceOptions = [
@@ -498,8 +503,8 @@ function setupCard(session) {
     </div>` : "";
   const standardForm = `
       <form id="session-form" class="session-form">
-        <label><span>${amountLabel}</span><input name="amount" type="number" min="1" max="3600" value="${uiState.amount}" ${locked ? "disabled" : ""} required></label>
-        <label><span>Pause (s)</span><input name="pause" type="number" min="0" max="30" step="1" value="${uiState.pauseSeconds}" ${locked ? "disabled" : ""} required></label>
+        <label><span>${amountLabel}</span><input name="amount" type="number" min="1" max="${live ? LIVE_TRAINING_MAX_AMOUNT : 3600}" value="${uiState.amount}" ${locked ? "disabled" : ""} required></label>
+        ${showPause ? `<label><span>Pause (s)</span><input name="pause" type="number" min="0" max="30" step="1" value="${uiState.pauseSeconds}" ${locked ? "disabled" : ""} required></label>` : ""}
         <div class="training-start-row training-start-row-with-logic"><button class="primary-button" type="submit" ${locked ? "disabled" : ""}>Start dry run</button><div class="training-start-tools">${voiceControlSlot()}${repetitionLogicButton(locked)}</div></div>
         ${remoteArmControls}
       </form>`;
@@ -722,7 +727,7 @@ function openTabletSourceAction(action) {
       run: form => musicLibrary.importFiles(form.elements.files.files),
     },
     "delete-audio": {
-      title: "Delete audio", submit: "Delete", fields: audio,
+      title: "Delete audio", submit: "Delete", fields: () => `${audio()}<p class="helper-text">Deleting audio also deletes its attached MSYNC timeline.</p>`,
       run: (_, data) => musicLibrary.deleteTrack(data.get("trackId")),
     },
     "create-playlist": {
@@ -891,7 +896,7 @@ async function dataView() {
     ${storageNotice ? `<div class="notice" role="alert">${escapeHtml(storageNotice)}</div>` : ""}
     <div class="data-layout">
       <section class="app-card"><div class="section-heading"><div><h2>Session history</h2><p>${records.length} saved</p></div></div><ul class="history-list">${rows}</ul></section>
-      <section class="app-card recovery-card"><h2>Backup and restore</h2><p>Restore validates the complete file before atomically replacing local collections.</p><div class="backup-actions"><button id="export-backup" class="primary-button" type="button">Export backup</button><label class="file-button">Restore backup<input id="import-backup" type="file" accept="application/json,.json"></label></div><p id="backup-result" class="helper-text" aria-live="polite">${escapeHtml(dataMessage)}</p></section>
+      <section class="app-card recovery-card"><h2>Backup and restore</h2><p>Restore validates the complete file before atomically replacing local collections.</p><div class="backup-actions"><button id="export-backup" class="primary-button" type="button">Export backup</button><button id="export-restore-recovery" type="button">Export pre-restore copy</button><label class="file-button">Restore backup<input id="import-backup" type="file" accept="application/json,.json"></label></div><p id="backup-result" class="helper-text" aria-live="polite">${escapeHtml(dataMessage)}</p></section>
       <section class="app-card migration-card"><div><span class="eyebrow">NOVA PLUS</span><h2>Migrate custom drills</h2><p>Choose a Nova Plus CSV export. Prime previews Groups A–C, validates every ball, and excludes its own built-in catalogue before you confirm.</p></div><label class="file-button">Choose Nova Plus CSV<input id="migration-file" type="file" accept="text/csv,.csv"></label><p class="helper-text" aria-live="polite">${escapeHtml(migrationMessage || "Your original file and legacy app remain unchanged.")}</p></section>
       ${migrationCard}
     </div>`;
@@ -1211,10 +1216,11 @@ function bindRouteActions(route) {
     }));
   }
   if (route === "train") {
-    document.querySelector("[data-repetition-logic]")?.addEventListener("click", (event) => {
+    document.querySelector("[data-repetition-logic]")?.addEventListener("click", async () => {
       if (controller.state !== SESSION_STATES.IDLE) return;
       uiState.trainerRepetitionLogic = !uiState.trainerRepetitionLogic;
-      event.currentTarget.setAttribute("aria-pressed", String(uiState.trainerRepetitionLogic));
+      await render("train");
+      document.querySelector("[data-repetition-logic]")?.focus();
     });
     document.querySelector("[data-voice-enable]")?.addEventListener("click", async () => {
       uiState.voiceEnabled = true;
@@ -1543,7 +1549,7 @@ function bindRouteActions(route) {
     }));
     document.querySelectorAll("[data-track-delete]").forEach((button) => button.addEventListener("click", async () => {
       const track = trackCache.find((item) => item.id === button.dataset.trackDelete);
-      if (!track || !await confirmAction(`Delete “${track.displayName}” from this device?`, { title: "Delete audio", confirmLabel: "Delete", danger: true })) return;
+      if (!track || !await confirmAction(`Delete “${track.displayName}” from this device? This also deletes its attached MSYNC timeline, if present.`, { title: "Delete audio", confirmLabel: "Delete", danger: true })) return;
       try { await musicLibrary.deleteTrack(track.id); uiState.quickTrackIds = uiState.quickTrackIds.filter((id) => id !== track.id); musicMessage = "Track deleted."; }
       catch (error) { musicMessage = error.message; }
       await render("music");
@@ -1639,11 +1645,27 @@ function bindRouteActions(route) {
       dataMessage = "Backup exported.";
       await render("data");
     });
+    document.querySelector("#export-restore-recovery")?.addEventListener("click", async () => {
+      try {
+        const recovery = await exportRestoreRecovery(store);
+        downloadJson(recovery, `nova-prime-pre-restore-${recovery.createdAt.slice(0, 10)}.json`);
+        dataMessage = "Pre-restore copy exported.";
+      } catch (error) {
+        dataMessage = error.message;
+      }
+      await render("data");
+    });
     document.querySelector("#import-backup")?.addEventListener("change", async (event) => {
       try {
         const file = event.target.files?.[0];
         if (!file) return;
-        const restored = await restoreBackup(store, JSON.parse(await file.text()));
+        const preview = await prepareBackupRestore(JSON.parse(await file.text()));
+        if (event.target.files?.[0] !== file) return;
+        event.target.value = "";
+        const { drills, tracks, playlists, msyncAttachments, calibrations, sessionRecords } = preview.counts;
+        const summary = `${drills} drills, ${tracks} audio tracks, ${playlists} playlists, ${msyncAttachments} MSYNC timelines, ${calibrations} calibrations and ${sessionRecords} sessions. This replaces your local data and settings. Nova Prime will keep a copy of your current data.`;
+        if (!await confirmAction(summary, { title: "Restore backup", confirmLabel: "Replace local data", danger: true })) return;
+        const restored = await preview.apply(store);
         dataMessage = `Restore complete: ${restored.restored} records.`;
         await refreshFooter();
       } catch (error) {

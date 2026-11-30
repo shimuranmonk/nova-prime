@@ -107,3 +107,19 @@ test("MSYNC revalidation rejects changed audio and warns before attachment", asy
   await store.put("tracks",{...track,audioBlob:new Blob(["changed"])});
   await assert.rejects(service.revalidate(attached.attachment.id), /stored audio content/);
 });
+
+test("concurrent MSYNC attachments preserve both audio links", async () => {
+  const second = { ...TRACK, id: "track_second", displayName: "second.mp3" };
+  const store = new MemoryStore({ tracks: [TRACK, second] });
+  const firstSource = source("00:05.000 STOP");
+  const results = await Promise.all([
+    new MsyncService(store).attach({ name: "first.msync", text: async () => firstSource }, TRACK.id),
+    new MsyncService(store).attach({ name: "second.msync", text: async () => firstSource.replace("test.mp3", "second.mp3") }, second.id),
+  ]);
+  assert.ok(results.every(result => result.attached));
+  const attachments = await store.getAll("msyncAttachments");
+  assert.equal(attachments.length, 2);
+  for (const track of await store.getAll("tracks")) {
+    assert.equal(attachments.find(item => item.trackId === track.id).id, track.msyncAttachmentId);
+  }
+});

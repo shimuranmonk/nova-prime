@@ -25,26 +25,45 @@ export async function sha256Hex(blob, cryptoObject = globalThis.crypto) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function readAudioDuration(blob, { AudioCtor = globalThis.Audio, urlObject = globalThis.URL } = {}) {
+export function readAudioDuration(blob, {
+  AudioCtor = globalThis.Audio, urlObject = globalThis.URL, timeoutMs = 15_000,
+} = {}) {
   if (!AudioCtor || !urlObject?.createObjectURL) return Promise.reject(new Error("Audio metadata is unavailable in this browser"));
   return new Promise((resolve, reject) => {
     const audio = new AudioCtor();
     const url = urlObject.createObjectURL(blob);
-    const cleanup = () => {
+    let settled = false;
+    const finish = (error, durationMs) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       audio.removeEventListener("loadedmetadata", loaded);
       audio.removeEventListener("error", failed);
+      try {
+        audio.removeAttribute("src");
+        audio.load();
+      } catch {
+        // The URL still needs to be released if the media element cannot reset.
+      }
       urlObject.revokeObjectURL(url);
+      if (error) reject(error);
+      else resolve(durationMs);
     };
     const loaded = () => {
       const durationMs = Math.round(Number(audio.duration) * 1000);
-      cleanup();
-      Number.isFinite(durationMs) && durationMs > 0 ? resolve(durationMs) : reject(new Error("Audio duration could not be read"));
+      if (Number.isFinite(durationMs) && durationMs > 0) finish(null, durationMs);
+      else finish(new Error("Audio duration could not be read"));
     };
-    const failed = () => { cleanup(); reject(new Error("Audio metadata could not be read")); };
-    audio.addEventListener("loadedmetadata", loaded, { once: true });
-    audio.addEventListener("error", failed, { once: true });
-    audio.preload = "metadata";
-    audio.src = url;
+    const failed = () => finish(new Error("Audio metadata could not be read"));
+    const timer = setTimeout(() => finish(new Error("Audio metadata took too long to load. Try importing the file again.")), timeoutMs);
+    try {
+      audio.addEventListener("loadedmetadata", loaded, { once: true });
+      audio.addEventListener("error", failed, { once: true });
+      audio.preload = "metadata";
+      audio.src = url;
+    } catch (error) {
+      finish(error);
+    }
   });
 }
 
@@ -102,20 +121,25 @@ export class MusicLibraryService {
   }
 
   async renameTrack(id, displayName) {
-    const track = await this.store.get("tracks", id);
-    if (!track) throw new Error("Track was not found");
-    const updated = Object.freeze({ ...track, displayName: cleanName(displayName, track.displayName), updatedAt: this.now() });
-    assertValid(validateTrack(updated, { requireBlob: true, requireHash: true }), "Invalid audio track");
-    await this.store.put("tracks", updated);
-    return updated;
+    return this.store.mutateCollections(["tracks"], ({ tracks }) => {
+      const index = tracks.findIndex(item => item.id === id);
+      const track = tracks[index];
+      if (!track) throw new Error("Track was not found");
+      const updated = Object.freeze({ ...track, displayName: cleanName(displayName, track.displayName), updatedAt: this.now() });
+      assertValid(validateTrack(updated, { requireBlob: true, requireHash: true }), "Invalid audio track");
+      tracks[index] = updated;
+      return updated;
+    });
   }
 
   async deleteTrack(id) {
-    const playlists = await this.playlists();
-    if (playlists.some((playlist) => playlist.items.some((item) => item.trackId === id))) {
-      throw new Error("Remove this track from playlists before deleting it");
-    }
-    await this.store.delete("tracks", id);
+    await this.store.mutateCollections(["tracks", "playlists", "msyncAttachments"], collections => {
+      if (collections.playlists.some(playlist => playlist.items.some(item => item.trackId === id))) {
+        throw new Error("Remove this track from playlists before deleting it");
+      }
+      collections.tracks = collections.tracks.filter(item => item.id !== id);
+      collections.msyncAttachments = collections.msyncAttachments.filter(item => item.trackId !== id);
+    });
   }
 
   async createPlaylist(name, trackIds = []) {
@@ -123,29 +147,34 @@ export class MusicLibraryService {
   }
 
   async updatePlaylist(id, { name, trackIds }, { allowEmpty = false } = {}) {
-    const current = await this.store.get("playlists", id);
-    if (!current) throw new Error("Playlist was not found");
-    return this.#savePlaylist({ ...current, name: cleanName(name, current.name), updatedAt: this.now() }, trackIds, allowEmpty);
+    return this.#savePlaylist({ id, name }, trackIds, allowEmpty, true);
   }
 
   async deletePlaylist(id) {
     await this.store.delete("playlists", id);
   }
 
-  async #savePlaylist(base, trackIds, allowEmpty = false) {
+  async #savePlaylist(base, trackIds, allowEmpty = false, update = false) {
     const ids = [...(trackIds ?? [])].map(String);
     if (!allowEmpty && ids.length === 0) throw new Error("A playlist needs at least one track");
-    const tracks = new Map((await this.tracks()).map((track) => [track.id, track]));
-    const missing = ids.filter((id) => !tracks.has(id));
-    if (missing.length) throw new Error(`Playlist contains ${missing.length} missing track${missing.length === 1 ? "" : "s"}`);
-    const playlist = Object.freeze({
-      ...base,
-      items: Object.freeze(ids.map((trackId, order) => Object.freeze({ trackId, order }))),
-      updatedAt: this.now(),
+    return this.store.mutateCollections(["tracks", "playlists"], ({ tracks, playlists }) => {
+      const index = playlists.findIndex(item => item.id === base.id);
+      const current = playlists[index];
+      if (update && !current) throw new Error("Playlist was not found");
+      const trackSet = new Set(tracks.map(track => track.id));
+      const missing = ids.filter(id => !trackSet.has(id));
+      if (missing.length) throw new Error(`Playlist contains ${missing.length} missing track${missing.length === 1 ? "" : "s"}`);
+      const playlist = Object.freeze({
+        ...(current ?? base),
+        name: cleanName(base.name, current?.name ?? "New playlist"),
+        items: Object.freeze(ids.map((trackId, order) => Object.freeze({ trackId, order }))),
+        updatedAt: this.now(),
+      });
+      assertValid(validatePlaylist(playlist), "Invalid playlist");
+      if (update) playlists[index] = playlist;
+      else playlists.push(playlist);
+      return playlist;
     });
-    assertValid(validatePlaylist(playlist), "Invalid playlist");
-    await this.store.put("playlists", playlist);
-    return playlist;
   }
 
   async resolve({ playlistId = null, quickTrackIds = [] } = {}) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AudioPlayer } from "../src/application/music/audio-player.js";
-import { MusicLibraryService } from "../src/application/music/music-library-service.js";
+import { MusicLibraryService, readAudioDuration } from "../src/application/music/music-library-service.js";
 import { MemoryStore } from "../src/infrastructure/storage/memory-store.js";
 
 function audioFile(name, content = name) {
@@ -111,4 +111,56 @@ test('audio watchdog invokes browser-style timer callbacks with the global recei
   now=5000;const callback=[...timers.values()][0];callback();
   assert.equal(player.snapshot().state,'error');assert.match(player.snapshot().error,/stopped progressing/);
   player.stop();assert.equal(player.snapshot().state,'idle');assert.equal(timers.size,0);
+});
+
+test("metadata timeout releases the audio element and its object URL", async () => {
+  const audio = new FakeAudio();
+  let resets = 0;
+  audio.load = () => { resets += 1; };
+  const revoked = [];
+  const pending = readAudioDuration(audioFile("stalled.mp3"), {
+    AudioCtor: class { constructor() { return audio; } },
+    urlObject: { createObjectURL: () => "blob:stalled", revokeObjectURL: url => revoked.push(url) },
+    timeoutMs: 5,
+  });
+  await assert.rejects(pending, /Audio metadata took too long/);
+  audio.emit("loadedmetadata");
+  assert.equal(audio.src, "");
+  assert.equal(audio.listeners.size, 0);
+  assert.equal(resets, 1);
+  assert.deepEqual(revoked, ["blob:stalled"]);
+});
+
+test("metadata success and media errors release their resources", async () => {
+  for (const event of ["loadedmetadata", "error"]) {
+    const audio = new FakeAudio();
+    const revoked = [];
+    const pending = readAudioDuration(audioFile("test.mp3"), {
+      AudioCtor: class { constructor() { return audio; } },
+      urlObject: { createObjectURL: () => "blob:metadata", revokeObjectURL: url => revoked.push(url) },
+    });
+    audio.emit(event);
+    if (event === "loadedmetadata") assert.equal(await pending, 10_000);
+    else await assert.rejects(pending, /Audio metadata could not be read/);
+    assert.equal(audio.src, "");
+    assert.equal(audio.listeners.size, 0);
+    assert.deepEqual(revoked, ["blob:metadata"]);
+  }
+});
+
+test("deleting audio removes only its own MSYNC attachments and honors playlist references", async () => {
+  const store = new MemoryStore({
+    tracks: [{ id: "first", msyncAttachmentId: "attached" }, { id: "other", msyncAttachmentId: "keep" }],
+    msyncAttachments: [{ id: "attached", trackId: "first" }, { id: "keep", trackId: "other" }],
+    playlists: [{ id: "playlist", items: [{ trackId: "first", order: 0 }] }],
+  });
+  const service = new MusicLibraryService(store);
+  await assert.rejects(() => service.deleteTrack("first"), /Remove this track from playlists/);
+  assert.ok(await store.get("msyncAttachments", "attached"));
+  await service.deletePlaylist("playlist");
+  await service.deleteTrack("first");
+  assert.equal(await store.get("tracks", "first"), undefined);
+  assert.equal(await store.get("msyncAttachments", "attached"), undefined);
+  assert.ok(await store.get("tracks", "other"));
+  assert.ok(await store.get("msyncAttachments", "keep"));
 });

@@ -45,4 +45,4 @@ In the default layout, Test, Add variant, and Delete are compact icon buttons be
 
 ## Safety and accuracy boundary
 
-The solver uses Nova Prime's existing estimated physics and active local calibration. It does not prove physical placement. A result more than 15 cm from the request is labelled as the closest safe estimate. Drop is constrained by the active step's Scatter value, Spin by the selected Speed, and the complete drill is still validated before the existing atomic Save operation.
+The solver uses Nova Prime's existing estimated physics and active local calibration. It does not prove physical placement. An aim is marked unreachable when the closest predicted bounce is more than 15 cm away or is outside the player-side table. The editor shows the miss distance when a bounce can be estimated. Drop is constrained by the active step's Scatter value, Spin by the selected Speed, and the complete drill is still validated before the existing atomic Save operation.

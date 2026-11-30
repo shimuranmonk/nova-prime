@@ -14,6 +14,8 @@
 - Audio is never uploaded by Nova Prime.
 - Exact duplicates are skipped using their SHA-256 identity.
 - A track referenced by a playlist cannot be deleted until it is removed from that playlist.
+- Import allows up to 15 seconds per file for the browser to read metadata. A stalled file reports an error and releases its temporary playback resources.
+- Deleting a track also deletes its attached MSYNC timeline.
 - A missing or unsupported file moves the Music session to a recoverable error state; the user can start a new session after correcting the library.
 - Music sessions send no Bluetooth or robot commands and record zero physically dispatched balls.
 - Backups encode playable track data in the versioned JSON document and rebuild the Blob during validated restore.

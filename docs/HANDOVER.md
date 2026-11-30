@@ -1,5 +1,25 @@
 # Nova Prime project handover
 
+## P1 and P2 integration · 2026-11-30
+
+- **Source and package** The reviewed source candidate is `c64150e` with both P1 and P2 applied. It is integrated onto GitHub main baseline `c769750`. The tested ZIP is `nova-prime-0.19.4-mission-1-tablet.18-release.zip`.
+- **Android** The maintainer reports that tests appeared all green. The specific device, browser and checklist results were not recorded. Physical robot, Calibration and MSYNC acceptance remain open in the [verification run sheet](PHYSICAL_TEST_RUN.md).
+- **Local evidence** 250 automated tests passed, the production build and 73-file ZIP verified, and Chromium checks covered restore, concurrent writes, live form limits and slider accessibility.
+
+## P2 audio and accessibility · 2026-11-30
+
+- Audio metadata loading times out after 15 seconds per file. Success, errors and timeouts release the temporary URL and reset the media element. Deleting an audio track removes its MSYNC attachment in the same transaction and remains blocked while playlists reference the track.
+- The Visual Ball Editor uses explicit labels for Speed, Spin, Drop, BPM, Reps, Height and Scatter. Current values remain separate from slider names.
+- All 250 tests passed and the 73-file Android ZIP verified. Chromium verified native slider labels in the phone and tablet editor and exposed those names in the tablet accessibility tree. See the integration entry above for the Android report and remaining physical checks.
+
+## P1 engineering handover · 2026-11-30
+
+- **Restore** Choose a backup in Data, review the validated record counts, then confirm replacement. Restore and the pre-restore snapshot commit together. **Export pre-restore copy** downloads the snapshot from the most recent successful restore. The database name and backup format version retain compatibility.
+- **Transactions** Drill writes, migrations, statistics, and music/MSYNC changes read the latest stored values within the same transaction as their writes. Backup export reads all included collections from a consistent snapshot.
+- **Live training** Both Reps and Time enforce an integer amount from 1 to 255. The live Pause field appears when the selected drill, level and Trainer settings use separate repetition packets. The production and test profiles retain their existing robot preflight.
+- **Placement** Zero Speed and Height are valid offset-model inputs. Corrected landings outside the player side are classified as misses. Phone and tablet editors show unreachable aims and the estimated miss distance where available.
+- **Verification** All 247 tests passed, and the 73-file Android ZIP built and verified. Chromium confirmed that two IndexedDB connections preserve concurrent writes, failed transactions roll back, restore supports preview and cancellation, confirmation saves a recovery copy, and live batched setup limits the amount and hides Pause. Physical tablet, calibration and robot acceptance remain open.
+
 ## Tablet Mode beta handover · 2026-11-30
 
 - **Source checkpoint**. The .17 code checkpoint is `7dcb2f9` on local `feat/mission-1-tablet-editor`. The reviewed GitHub main baseline is `d6c963d` (.16). Existing worktrees and browser-profile directories were preserved.

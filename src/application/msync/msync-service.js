@@ -59,14 +59,18 @@ export class MsyncService {
     });
     assertAttachment(attachment);
 
-    const [tracks, attachments] = await Promise.all([this.store.getAll("tracks"), this.store.getAll("msyncAttachments")]);
-    const previousId = candidate.track.msyncAttachmentId;
-    const updatedTrack = Object.freeze({ ...candidate.track, msyncAttachmentId: attachment.id, updatedAt: now });
-    await this.store.replaceAll({
-      tracks: tracks.map((track) => track.id === trackId ? updatedTrack : track),
-      msyncAttachments: [...attachments.filter((item) => item.id !== previousId && item.trackId !== trackId), attachment],
+    return this.store.mutateCollections(["tracks", "drills", "msyncAttachments"], collections => {
+      const track = collections.tracks.find(item => item.id === trackId);
+      if (!track || track.sha256 !== candidate.track.sha256) throw new Error("The selected audio changed. Validate the MSYNC file again.");
+      const validation = validateMsyncSource(candidate.sourceText, createMsyncValidationContext(track, collections.drills));
+      if (!validation.valid || JSON.stringify(validation.warnings) !== JSON.stringify(candidate.validation.warnings)) {
+        throw new Error("The validation context changed. Validate the MSYNC file again.");
+      }
+      const updatedTrack = Object.freeze({ ...track, msyncAttachmentId: attachment.id, updatedAt: now });
+      collections.tracks = collections.tracks.map(item => item.id === trackId ? updatedTrack : item);
+      collections.msyncAttachments = [...collections.msyncAttachments.filter(item => item.trackId !== trackId), attachment];
+      return Object.freeze({ attached: true, attachment, validation, track: updatedTrack });
     });
-    return Object.freeze({ attached: true, attachment, validation: candidate.validation, track: updatedTrack });
   }
 
   async revalidate(attachmentId) {
@@ -85,18 +89,20 @@ export class MsyncService {
   }
 
   async acceptWarnings(id, warnings) {
-    const attachment = await this.store.get("msyncAttachments", id);
-    if (!attachment) throw new Error("MSYNC attachment is unavailable");
-    await this.store.put("msyncAttachments", { ...attachment, validationReceipt:{ ...attachment.validationReceipt, acceptedWarnings:warnings }, updatedAt:this.now() });
+    await this.store.mutateCollections(["msyncAttachments"], ({ msyncAttachments }) => {
+      const index = msyncAttachments.findIndex(item => item.id === id);
+      const attachment = msyncAttachments[index];
+      if (!attachment) throw new Error("MSYNC attachment is unavailable");
+      msyncAttachments[index] = { ...attachment, validationReceipt: { ...attachment.validationReceipt, acceptedWarnings: warnings }, updatedAt: this.now() };
+    });
   }
 
   async remove(trackId) {
-    const [tracks, attachments] = await Promise.all([this.store.getAll("tracks"), this.store.getAll("msyncAttachments")]);
-    const track = tracks.find((item) => item.id === trackId);
-    if (!track) throw new Error("Track was not found");
-    await this.store.replaceAll({
-      tracks: tracks.map((item) => item.id === trackId ? Object.freeze({ ...item, msyncAttachmentId: null, updatedAt: this.now() }) : item),
-      msyncAttachments: attachments.filter((item) => item.trackId !== trackId),
+    await this.store.mutateCollections(["tracks", "msyncAttachments"], collections => {
+      const index = collections.tracks.findIndex(item => item.id === trackId);
+      if (index < 0) throw new Error("Track was not found");
+      collections.tracks[index] = { ...collections.tracks[index], msyncAttachmentId: null, updatedAt: this.now() };
+      collections.msyncAttachments = collections.msyncAttachments.filter(item => item.trackId !== trackId);
     });
   }
 }
