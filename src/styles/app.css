@@ -1334,11 +1334,10 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   position: absolute;
   left: 3%;
   top: 50%;
-  width: 9px;
-  height: 9px;
+  width: 18px;
+  height: 14px;
+  z-index: 2;
   transform: translate(-50%, -50%);
-  background: #ffd04a;
-  border: 1px solid #8d4900;
   pointer-events: none;
 }
 #editor-dialog .editor-tablet-sequence [data-preview-step] { touch-action: none; cursor: grab; }

@@ -242,7 +242,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
 
   function renderRobotPositions() {
     return `<div class="placement-tool-group robot-position-tools ${tabletMode ? "tablet-robot-tools" : ""}" role="group" aria-label="Robot position">
-          ${["left", "middle", "right"].map((position) => `<button type="button" class="editor-icon-action" data-robot-position="${position}" aria-pressed="${draft.robotPosition === position}" aria-label="Robot position: ${position}" title="Robot position: ${position}">${positionIcon(position)}</button>`).join("")}
+          ${["left", "middle", "right"].map((position) => `<button type="button" class="editor-icon-action" data-robot-position="${position}" aria-pressed="${draft.robotPosition === position}" aria-label="Robot position: ${position}" title="${position === "middle" ? "Robot position: middle" : "Side position unavailable until calibrated"}" ${position === "middle" ? "" : "disabled"}>${positionIcon(position)}</button>`).join("")}
         </div>
     `;
   }
@@ -311,7 +311,13 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
                 <line class="placement-coordinate" x1="${requested.x}" y1="${requested.y}" x2="${requested.x}" y2="100"></line>
               </g>
             </svg>
-            ${tabletMode ? '<span class="tablet-placement-origin" aria-hidden="true"></span>' : ""}
+            ${tabletMode ? `<svg class="tablet-placement-origin" aria-hidden="true" viewBox="0 0 20 16" shape-rendering="crispEdges">
+              <path fill="#3c2c0c" d="M1 1h13v3h3v2h3v4h-3v2h-3v3H1z"/>
+              <path fill="#c68a18" d="M2 2h11v3H2zm0 9h11v3H2z"/>
+              <path fill="#ffe05c" d="M4 5h10v2h5v2h-5v2H4z"/>
+              <path fill="#805511" d="M7 6h4v4H7z"/>
+              <path fill="#fff3a8" d="M7 6h3v2H7z"/>
+            </svg>` : ""}
             <span class="placement-target ${requestedPositions.has(selectedStep.variants[selectedVariant]) ? "requested" : ""}" style="left:${display.x}%;top:${display.y}%" data-placement-target aria-hidden="true"></span>
             ${selectedServePosition ? `<span class="serve-bounce" style="left:${selectedServePosition.x}%;top:${selectedServePosition.y}%" aria-label="Estimated first serve bounce"></span>` : ""}
             ${markers.join("")}
@@ -880,7 +886,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       render();
       root.querySelector("[data-editor-random]")?.focus?.();
     });
-    root.querySelectorAll("[data-robot-position]").forEach((button) => button.addEventListener("click", () => { draft.robotPosition = button.dataset.robotPosition; requestedPositions = new WeakMap(); markDirty(); render(); }));
+    root.querySelectorAll("[data-robot-position]:not(:disabled)").forEach((button) => button.addEventListener("click", () => { draft.robotPosition = button.dataset.robotPosition; requestedPositions = new WeakMap(); markDirty(); render(); }));
     root.querySelector("[data-editor-create-level]")?.addEventListener("click", (event) => { draft.programs[level] = programCopy(draft.programs[Number(event.currentTarget.dataset.editorCreateLevel)]); markDirty(); setActiveFromProgram(); render(); });
     root.querySelector("[data-editor-copy-level]")?.addEventListener("click", async (event) => {
       const sourceLevel = Number(event.currentTarget.dataset.editorCopyLevel);

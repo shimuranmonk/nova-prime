@@ -13,7 +13,11 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   const table = await editor.locator(".table-preview").boundingBox();
   const ruler = await editor.locator(".table-ruler-y").boundingBox();
   await expect(editor.locator(".height-adjuster")).toHaveCount(0);
-  const middle = await editor.getByRole("button", { name: "Robot position: middle" }).boundingBox();
+  await expect(editor.getByRole("button", { name: "Robot position: left" })).toBeDisabled();
+  await expect(editor.getByRole("button", { name: "Robot position: right" })).toBeDisabled();
+  const middleButton = editor.getByRole("button", { name: "Robot position: middle" });
+  await expect(middleButton).toBeEnabled();
+  const middle = await middleButton.boundingBox();
   expect(ruler.x).toBeGreaterThanOrEqual(table.x + table.width - 1);
   expect(middle.y + middle.height).toBeLessThanOrEqual(table.y);
   expect(Math.abs(middle.x + middle.width / 2 - (table.x + table.width / 2))).toBeLessThan(2);
@@ -50,7 +54,9 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   await drop.press("Enter");
   await expect(editor.getByRole("spinbutton", { name: "Scatter value" })).toHaveAttribute("max", "2");
   await expect(editor.getByRole("spinbutton", { name: "Height value" })).toBeVisible();
-  await expect(editor.locator(".tablet-placement-origin")).toBeVisible();
+  const origin = editor.locator("svg.tablet-placement-origin");
+  await expect(origin).toBeVisible();
+  expect((await origin.boundingBox()).width).toBeLessThanOrEqual(20);
   expect(table.width / table.height).toBeCloseTo(2.74 / 1.525, 1);
   await expect(editor.locator(".tablet-tray-actions button")).toHaveCount(4);
   await expect(editor.locator(".tablet-tray-actions [data-step-duplicate]")).toBeVisible();
