@@ -1,5 +1,9 @@
 # Nova Prime project handover
 
+## Control tooltips and drill actions
+
+Build `0.19.4-mission-1-tablet.24` adds shared tooltips to buttons, icon controls, and links in both layouts. Hover or use keyboard focus to read the hint. Touch taps and long presses retain their actions. The drill actions dialog uses the active Light, Dark, Court, or Auto palette. The Android archive is `nova-prime-0.19.4-mission-1-tablet.24-release.zip`.
+
 ## Tablet ball tray and table layout
 
 Build `0.19.4-mission-1-tablet.23` integrates the tablet editor changes from `0682d63` onto main baseline `b994e15`. The landscape editor shows the yellow path origin, right-side Y ruler, spaced Height control, and left-side robot controls. The ball tray supports touch dragging and keeps variants together when a step moves. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode).

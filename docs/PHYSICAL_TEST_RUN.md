@@ -2,7 +2,7 @@
 
 ## Architecture #1b · One week of normal robot use
 
-The current Android candidate carrying #1a is `0.19.4-mission-1-tablet.23`. Record the build displayed in the app when logging results. Record each unexpected result with the date, build, device/browser, training mode, what happened, and diagnostics if available. Include any observed Stop, Pause/Resume, backgrounding, and MSYNC timing cases. Mark cases outside the week's use as pending. Architecture #1a simulated completion checks are tracked separately in [Handover](HANDOVER.md#live-session-verification).
+The current Android candidate carrying #1a is `0.19.4-mission-1-tablet.24`. Record the build displayed in the app when logging results. Record each unexpected result with the date, build, device/browser, training mode, what happened, and diagnostics if available. Include any observed Stop, Pause/Resume, backgrounding, and MSYNC timing cases. Mark cases outside the week's use as pending. Architecture #1a simulated completion checks are tracked separately in [Handover](HANDOVER.md#live-session-verification).
 
 ## Current Android verification · 2026-11-30
 

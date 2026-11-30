@@ -1,6 +1,11 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · Tablet ball tray and table layout
+## Current checkpoint · Control tooltips and drill actions
+
+- Build `0.19.4-mission-1-tablet.24` adds shared hover and keyboard-focus tooltips to interactive controls in phone and tablet layouts. The long-press drill dialog uses the active theme. See the [handover](HANDOVER.md#control-tooltips-and-drill-actions).
+- Physical #1b and Galaxy Tab A verification remain open.
+
+## Tablet ball tray and table layout
 
 - Build `0.19.4-mission-1-tablet.23` includes the tablet editor layout and ball tray reordering. The Y ruler is on the player side, Height has space beside it, and the robot position controls sit on the robot side. See the [handover](HANDOVER.md#tablet-ball-tray-and-table-layout).
 - The 1280 × 800 browser check verified geometry and simulated touch reordering. #1b and physical Galaxy Tab A verification remain open.

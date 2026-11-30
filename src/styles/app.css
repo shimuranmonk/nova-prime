@@ -817,7 +817,30 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .drill-dialog > form { padding: 0; }
 .drill-dialog p { line-height: 1.5; overflow-wrap: anywhere; }
 .drill-dialog .dialog-result { margin: 8px 0; }
-.drill-action-dialog h2 { margin-top: 0; }
+.drill-action-dialog h2 { margin-top: 0; color: var(--ink); }
+.drill-action-dialog .dialog-actions button:not(.primary-button) {
+  color: var(--ink);
+  background: var(--surface-soft);
+  border-color: var(--line);
+}
+.control-tooltip {
+  position: fixed;
+  inset: auto;
+  z-index: 1500;
+  margin: 0;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 6px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: .75rem;
+  line-height: 1.35;
+  text-align: start;
+  pointer-events: none;
+}
 .about-popup { padding: 28px; }
 @media (max-width: 600px) {
   .drill-dialog { padding: 20px; }

@@ -1,3 +1,4 @@
+import { bindControlTooltips } from "./control-tooltips.js";
 import { bindMusicLibrary, renderMusicLibrary, tabletMusicActions } from "./music-management.js";
 import { LIVE_TRAINING_MAX_AMOUNT, usesTrainerSeries } from "../application/live-training-options.js";
 import { confirmAction, showInformation } from "./themed-dialog.js";
@@ -592,7 +593,7 @@ function setupCard(session) {
 
 function drillCard(drill, locked) {
   const selected = uiState.drillId === drill.id;
-  return `<button class="drill-tile ${selected ? "selected" : ""}" type="button" data-drill-id="${escapeHtml(drill.id)}" aria-pressed="${selected}" ${locked ? "disabled" : ""}><span><strong>${escapeHtml(drill.name)}</strong>${randomOrderFor(drill) ? '<small class="random-tag">Random</small>' : ""}</span></button>`;
+  return `<button class="drill-tile ${selected ? "selected" : ""}" type="button" data-drill-id="${escapeHtml(drill.id)}" data-tooltip="Select ${escapeHtml(drill.name)} for training · hold for drill actions" aria-pressed="${selected}" ${locked ? "disabled" : ""}><span><strong>${escapeHtml(drill.name)}</strong>${randomOrderFor(drill) ? '<small class="random-tag">Random</small>' : ""}</span></button>`;
 }
 
 function drillLibrary(session) {
@@ -620,7 +621,7 @@ function customDrillCard(drill, locked, index, groupLength) {
   const selected = uiState.drillId === drill.id;
   return `
     <article class="custom-drill-card ${selected ? "selected" : ""}">
-      <button class="custom-drill-select" type="button" data-custom-select="${escapeHtml(drill.id)}" aria-pressed="${selected}" ${locked ? "disabled" : ""}>
+      <button class="custom-drill-select" type="button" data-custom-select="${escapeHtml(drill.id)}" data-tooltip="Select ${escapeHtml(drill.name)} for training · hold for drill actions" aria-pressed="${selected}" ${locked ? "disabled" : ""}>
         <strong>${escapeHtml(drill.name)}</strong>
         <span class="custom-ball-count" aria-label="${ballSummary}" title="${ballSummary}">
           <i class="custom-ball-dot" aria-hidden="true"></i><span aria-hidden="true">${steps.length}</span>${hasServe ? '<i class="custom-ball-dot serve" aria-hidden="true"></i>' : ""}
@@ -1074,7 +1075,8 @@ function openDrillActions(id) {
   const builtinHelp = builtin ? '<p class="helper-text">Training Mode uses your local edits. MSYNC built-in references use the original catalog. To use your edits in MSYNC, copy the edited level as MSYNC Inline or save it to My Drills and reference that copy.</p>' : "";
   const dialog = document.createElement("dialog");
   dialog.className = "drill-dialog drill-action-dialog";
-  dialog.innerHTML = `<h2>${escapeHtml(source.name)}</h2>${builtinHelp}<div class="dialog-actions"><button type="button" data-edit>Edit</button><button type="button" data-copy>Save to My Drills</button><button type="button" data-close>Cancel</button></div><p role="alert"></p>`;
+  dialog.setAttribute("aria-labelledby", "drill-action-title");
+  dialog.innerHTML = `<h2 id="drill-action-title">${escapeHtml(source.name)}</h2>${builtinHelp}<div class="dialog-actions"><button type="button" class="primary-button" data-edit data-tooltip="Open this drill in the Visual Ball Editor">Edit</button><button type="button" data-copy data-tooltip="Save a copy in your current My Drills group">Save to My Drills</button><button type="button" data-close data-tooltip="Close without changing the drill">Cancel</button></div><p role="alert"></p>`;
   document.body.append(dialog);
   dialog.querySelector("[data-close]").onclick = () => dialog.close();
   dialog.addEventListener("close", () => dialog.remove());
@@ -1823,6 +1825,7 @@ document.querySelector("#drill-delete").addEventListener("click", (event) => {
   void confirmDrillDeletion(drillForm.elements.id.value, event.currentTarget, true);
 });
 
+bindControlTooltips(document);
 appReady = true;
 createRouter({ onRoute: (route) => void render(route) }).start();
 document.querySelector("#build-version").textContent = `v${document.querySelector('meta[name="nova-prime-version"]')?.content ?? "development"}`;
