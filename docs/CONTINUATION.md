@@ -1,6 +1,11 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · 2026-11-30 · P1 and P2 integration
+## Current checkpoint · MSYNC built-in drill references
+
+- The verified change from `e377ad9` is integrated into GitHub main on baseline `ebc8265`. All 251 tests passed and the Android ZIP verified. Built-in drill actions and MSYNC attachment now explain which program each mode uses. See the [MSYNC guide](MSYNC.md).
+- Dashboard refactoring awaits a separate discussion with the maintainer. Existing physical verification cases remain open.
+
+## P1 and P2 integration · 2026-11-30
 
 - **Main update** Integrate the P1 and P2 fixes from tested candidate `c64150e` onto GitHub main baseline `c769750`. Build label `0.19.4-mission-1-tablet.18`.
 - **Verified** All 250 automated tests passed. Chromium covered restore and recovery, concurrent IndexedDB writes, live form limits, and phone and tablet slider labels. The 73-file Android ZIP built and verified. The maintainer reports that Android tests appeared all green. Individual checks and device details were not supplied.

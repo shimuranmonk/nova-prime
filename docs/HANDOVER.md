@@ -1,5 +1,9 @@
 # Nova Prime project handover
 
+## MSYNC built-in drill references
+
+Training Mode continues to use local edits. MSYNC built-in references continue to resolve from the original catalog. The built-in drill actions dialog and both MSYNC attachment entry points explain this behavior and point to Inline and My Drills for edited settings. A regression test saves an edited built-in program and verifies both resolutions and Inline export. The verified change from `e377ad9` is integrated into GitHub main. All 251 tests passed and the Android ZIP verified. Dashboard extraction remains a separate decision.
+
 ## P1 and P2 integration · 2026-11-30
 
 - **Source and package** The reviewed source candidate is `c64150e` with both P1 and P2 applied. It is integrated onto GitHub main baseline `c769750`. The tested ZIP is `nova-prime-0.19.4-mission-1-tablet.18-release.zip`.

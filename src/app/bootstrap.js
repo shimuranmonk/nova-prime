@@ -6,7 +6,7 @@ import { updateSessionScreen } from "./session-screen.js";
 import { createBackup, exportRestoreRecovery, prepareBackupRestore } from "../application/backup/backup-service.js";
 import { CalibrationService } from "../application/calibration/calibration-service.js";
 import { CUSTOM_GROUPS, CustomDrillService } from "../application/drills/custom-drill-service.js";
-import { BuiltinPreferencesService, builtinRandomOrder } from "../application/drills/builtin-preferences.js";
+import { applyBuiltinProgramEdits, BuiltinPreferencesService, builtinRandomOrder } from "../application/drills/builtin-preferences.js";
 import { MsyncService } from "../application/msync/msync-service.js";
 import { MsyncSimulator } from "../application/msync/msync-simulator.js";
 import { AudioPlayer } from "../application/music/audio-player.js";
@@ -185,8 +185,7 @@ async function refreshMsyncCache() {
 }
 
 function effectiveBuiltin(drill) {
-  const changes = drill && builtinProgramEdits[drill.id];
-  return changes ? { ...drill, ...changes } : drill;
+  return applyBuiltinProgramEdits(drill, builtinProgramEdits);
 }
 
 function resolveDrill(id) {
@@ -660,7 +659,7 @@ async function msyncView() {
   const trackOptions = trackCache.map((track) => `<option value="${escapeHtml(track.id)}">${escapeHtml(track.displayName)} · ${formatDuration(track.durationMs)}</option>`).join("");
   return `<div class="page-heading"><a href="#train" class="back-link">← Training</a><span class="eyebrow">FROZEN FORMAT V1</span><h1>MSYNC timelines</h1><p>Validate a timeline against its exact local audio file, then ${FEATURE_FLAGS.robot ? "run synchronized cues on the connected robot" : "simulate synchronized cues"}. Nova Prime never repairs a file silently.${FEATURE_FLAGS.robot ? " Validated cues can command a connected Nova S Pro." : " No robot commands are sent."}</p></div>
     ${storageNotice ? `<div class="notice" role="alert">${escapeHtml(storageNotice)}</div>` : ""}
-    <section class="app-card msync-import-card"><div><h2>Validate and attach</h2><p>The selected track’s SHA-256 identity and measured duration must match the MSYNC file.</p></div><form id="msync-import-form"><label><span>Audio track</span><select name="trackId" required>${trackOptions || '<option value="">Import audio in Music first</option>'}</select></label><label><span>Choose MSYNC (.ini or .msync)</span><input name="msyncFile" type="file" required></label><button class="primary-button" type="submit" ${trackCache.length ? "" : "disabled"}>Validate and attach</button></form></section>
+    <section class="app-card msync-import-card"><div><h2>Validate and attach</h2><p>The selected track’s SHA-256 identity and measured duration must match the MSYNC file.</p><p class="helper-text">Built-in drill references use the original catalog. Use an Inline block or a My Drills reference to run edited settings.</p></div><form id="msync-import-form"><label><span>Audio track</span><select name="trackId" required>${trackOptions || '<option value="">Import audio in Music first</option>'}</select></label><label><span>Choose MSYNC (.ini or .msync)</span><input name="msyncFile" type="file" required></label><button class="primary-button" type="submit" ${trackCache.length ? "" : "disabled"}>Validate and attach</button></form></section>
     ${msyncMessage ? `<p class="notice music-notice" role="status">${escapeHtml(msyncMessage)}</p>` : ""}
     ${msyncIssueList()}
     <section class="msync-list" aria-label="Validated MSYNC timelines">${attachments || '<div class="app-card empty-library"><strong>No validated timeline yet</strong><span>Import audio in Music, then attach its matching MSYNC v1 file here.</span></div>'}</section>`;
@@ -774,7 +773,7 @@ function openTabletSourceAction(action) {
     },
     "import-msync": {
       title: "Add MSYNC timeline", submit: "Validate",
-      fields: () => audio() + '<label>MSYNC file<input name="file" type="file" accept=".ini,.msync" required></label><p class="helper-text">A valid timeline is attached to the selected audio track.</p>',
+      fields: () => audio() + '<label>MSYNC file<input name="file" type="file" accept=".ini,.msync" required></label><p class="helper-text">Built-in references use the original catalog. Use an Inline block or a My Drills reference to run edited settings.</p>',
       run: async (form, data) => {
         const file = form.elements.file.files[0];
         const trackId = data.get("trackId");
@@ -1097,9 +1096,10 @@ function openDrillActions(id) {
   const source = resolveDrill(id);
   if (!source) return;
   const builtin = Boolean(getBuiltinDrill(id));
+  const builtinHelp = builtin ? '<p class="helper-text">Training Mode uses your local edits. MSYNC built-in references use the original catalog. To use your edits in MSYNC, copy the edited level as MSYNC Inline or save it to My Drills and reference that copy.</p>' : "";
   const dialog = document.createElement("dialog");
   dialog.className = "drill-dialog drill-action-dialog";
-  dialog.innerHTML = `<h2>${escapeHtml(source.name)}</h2><div class="dialog-actions"><button type="button" data-edit>Edit</button><button type="button" data-copy>Save to My Drills</button><button type="button" data-close>Cancel</button></div><p role="alert"></p>`;
+  dialog.innerHTML = `<h2>${escapeHtml(source.name)}</h2>${builtinHelp}<div class="dialog-actions"><button type="button" data-edit>Edit</button><button type="button" data-copy>Save to My Drills</button><button type="button" data-close>Cancel</button></div><p role="alert"></p>`;
   document.body.append(dialog);
   dialog.querySelector("[data-close]").onclick = () => dialog.close();
   dialog.addEventListener("close", () => dialog.remove());
@@ -1120,7 +1120,7 @@ function openDrillActions(id) {
       await refreshCustomCache(); dialog.close(); await render("train");
       if (edit) await drillEditor.open(drill.id, uiState.level);
       else openDrillDialog(drill);
-    } catch (error) { dialog.querySelector("p").textContent = error.message; }
+    } catch (error) { dialog.querySelector("[role=alert]").textContent = error.message; }
   };
   dialog.querySelector("[data-edit]").onclick = () => void run(true);
   dialog.querySelector("[data-copy]").onclick = () => void run(false);

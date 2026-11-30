@@ -17,6 +17,11 @@ export function builtinRandomOrder(drill, level, preferences = {}) {
   return typeof saved === "boolean" ? saved : Boolean(drill.random);
 }
 
+export function applyBuiltinProgramEdits(drill, programsById) {
+  const changes = drill && programsById[drill.id];
+  return changes ? { ...drill, ...changes } : drill;
+}
+
 export class BuiltinPreferencesService {
   constructor(store) {
     this.store = store;

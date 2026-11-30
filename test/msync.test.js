@@ -1,3 +1,6 @@
+import { applyBuiltinProgramEdits, BuiltinPreferencesService } from "../src/application/drills/builtin-preferences.js";
+import { BUILTIN_DRILLS } from "../src/domain/drills/builtin-catalog.js";
+import { createMsyncInlineBlock } from "../src/domain/msync/inline-export.js";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -122,4 +125,20 @@ test("concurrent MSYNC attachments preserve both audio links", async () => {
   for (const track of await store.getAll("tracks")) {
     assert.equal(attachments.find(item => item.trackId === track.id).id, track.msyncAttachmentId);
   }
+});
+
+test("Training uses saved built-in edits while MSYNC built-in references use the catalog", async () => {
+  const catalog = BUILTIN_DRILLS[0];
+  const preferences = new BuiltinPreferencesService(new MemoryStore());
+  const programs = structuredClone(catalog.programs);
+  const ball = programs[1].steps[0].variants[0];
+  const originalBpm = ball.bpm;
+  ball.bpm = originalBpm === 60 ? 61 : 60;
+
+  await preferences.saveProgram(catalog, { programs, robotPosition: catalog.robotPosition, randomByLevel: {} });
+  const training = applyBuiltinProgramEdits(catalog, await preferences.loadPrograms());
+  const msync = createMsyncValidationContext(TRACK).builtInDrills[catalog.builtinKey];
+  assert.equal(training.programs[1].steps[0].variants[0].bpm, ball.bpm);
+  assert.equal(msync.primePrograms[1].steps[0].variants[0].bpm, originalBpm);
+  assert.match(createMsyncInlineBlock(training, 1), new RegExp(`BPM=${ball.bpm};`));
 });

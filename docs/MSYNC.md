@@ -35,7 +35,7 @@ Nova Prime accepts the already-frozen Nova community MSYNC v1 format, validates 
 ## Intent analysis
 
 - Audio filename, SHA-256 identity, and duration are checked against the selected local Track.
-- Built-in, custom, and inline drills are resolved before attachment.
+- Built-in, custom, and inline drills are resolved before attachment. A built-in reference always uses the original catalog. Training Mode uses locally saved built-in edits. To use those edits in MSYNC, copy the level as **MSYNC Inline**, or save the edited drill to **My Drills** and use the custom drill reference.
 - Cue order, STOP behavior, REST boundaries, ball ranges, and format casing are validated.
 - Robot Lead defaults to the file's value (1.300 seconds when omitted) and can be overridden per simulation from 0 to 5 seconds.
 - The simulation and future live executor are separate. This release never opens Bluetooth or transmits a planned command.
