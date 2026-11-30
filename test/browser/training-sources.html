@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Training source management browser checks</title>
+<pre id="result">Running…</pre>
+<script type="module">
+import { IndexedDbStore } from "../../src/infrastructure/storage/indexed-db-store.js";
+
+const result = document.querySelector("#result");
+const checks = [];
+const verify = (condition, message) => {
+  if (!condition) throw new Error(message);
+  checks.push(message);
+  result.textContent = checks.join("\n");
+};
+const waitFor = async (read, label) => {
+  for (let attempt = 0; attempt < 250; attempt++) {
+    const value = read();
+    if (value) return value;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+};
+const frame = document.createElement("iframe");
+const doc = () => frame.contentDocument;
+const query = selector => doc()?.querySelector(selector);
+const get = selector => waitFor(() => query(selector), selector);
+const click = async selector => (await get(selector)).click();
+async function openApp({ tablet, width, height, route }) {
+  frame.remove();
+  frame.width = width;
+  frame.height = height;
+  localStorage.setItem(tabletModeKey, String(tablet));
+  frame.src = `../../index.html?source-check=${tablet ? "tablet" : "phone"}#${route}`;
+  document.body.append(frame);
+  await get(route === "music" ? "#playlist-create" : "#session-form");
+}
+
+const tabletModeKey = "nova-prime-tablet-mode";
+const originalTabletMode = localStorage.getItem(tabletModeKey);
+try {
+  if (!["127.0.0.1", "localhost"].includes(location.hostname)) {
+    throw new Error("Run this fixture from an isolated loopback origin");
+  }
+  const store = await IndexedDbStore.open();
+  const existing = await store.readCollections(["tracks", "playlists"]);
+  if (existing.tracks.some(track => !track.id.startsWith("source-check-")) ||
+      existing.playlists.some(playlist => !playlist.id.startsWith("source-check-"))) {
+    store.database.close();
+    throw new Error("Use a fresh local port for the test database");
+  }
+  await store.replaceAll({
+    tracks: ["First track", "Second track"].map((displayName, index) => ({
+      id: `source-check-track-${index}`, displayName, durationMs: 60_000, byteSize: 5,
+    })),
+    playlists: [{ id: "source-check-mix", name: "Warmup mix", items: [{ trackId: "source-check-track-0", order: 0 }] }],
+  });
+  store.database.close();
+
+  await openApp({ tablet: false, width: 390, height: 844, route: "music" });
+  const rename = await get('[data-playlist-rename="source-check-mix"]');
+  rename.elements.name.value = "Footwork mix";
+  rename.requestSubmit();
+  await waitFor(() => query('[data-playlist-rename="source-check-mix"]') !== rename &&
+    query('[data-playlist-rename="source-check-mix"] input')?.value === "Footwork mix", "saved playlist name");
+  await click('[data-playlist-use="source-check-mix"]');
+  const phoneSource = await get('[name="musicSource"]');
+  verify(phoneSource.value === "source-check-mix" && phoneSource.selectedOptions[0].textContent.includes("Footwork mix"),
+    "Phone retains the renamed playlist when returning to Training Mode");
+
+  await openApp({ tablet: true, width: 1280, height: 800, route: "train" });
+  await click('[data-tablet-source="playlist"][data-source-id="source-check-mix"]');
+  await waitFor(() => query('[name="musicSource"]')?.value === "source-check-mix", "tablet playlist source");
+  await click('[data-category="complex"]');
+  const list = await get('[data-tablet-list="builtin-complex"]');
+  list.scrollTop = list.scrollHeight;
+  const scrollTop = list.scrollTop;
+  verify(scrollTop > 0, "Tablet drill list has scrolled overflow");
+
+  const opener = await get('[data-tablet-source-action="edit-playlist"]');
+  opener.focus();
+  opener.click();
+  await click('[data-source-cancel]');
+  await waitFor(() => !query('dialog[open][aria-label="Edit playlist"]'), "playlist dialog cancellation");
+  verify(doc().activeElement === opener, "Cancelling the tablet editor returns focus to the opener");
+
+  opener.click();
+  const edit = await get('dialog[open][aria-label="Edit playlist"] form');
+  edit.querySelector('[value="source-check-track-1"]').checked = true;
+  edit.requestSubmit();
+  await waitFor(() => query('[data-tablet-list="builtin-complex"]') !== list &&
+    query('[name="musicSource"]')?.selectedOptions[0]?.textContent.includes("2 tracks"), "updated playlist count");
+  verify(query('[name="musicSource"]').value === "source-check-mix", "Tablet retains the selected playlist after an edit");
+  verify(query('[data-tablet-list="builtin-complex"]').scrollTop === scrollTop,
+    "Tablet retains drill-list scroll position after a playlist edit");
+  verify(doc().activeElement === query('[data-tablet-source-action="edit-playlist"]'),
+    "Saving returns focus to the tablet playlist edit button");
+
+  await click('[data-tablet-source="track"][data-source-id="source-check-track-1"]');
+  await waitFor(() => query('[name="musicSource"]')?.value === "quick", "Quick Music selection");
+  verify(query('[data-tablet-source="playlist"][data-source-id="source-check-mix"]').getAttribute("aria-pressed") === "false",
+    "Selecting an audio track clears the highlighted playlist");
+  await click('[data-tablet-source="playlist"][data-source-id="source-check-mix"]');
+  await waitFor(() => query('[name="musicSource"]')?.value === "source-check-mix", "playlist selection");
+  verify(query('[data-tablet-source="track"][data-source-id="source-check-track-1"]').getAttribute("aria-pressed") === "false",
+    "Selecting a playlist clears the highlighted audio track");
+  result.textContent = "PASS\n" + checks.join("\n");
+} catch (error) {
+  result.textContent = "FAIL\n" + checks.join("\n") + "\n" + error.message;
+} finally {
+  if (originalTabletMode === null) localStorage.removeItem(tabletModeKey);
+  else localStorage.setItem(tabletModeKey, originalTabletMode);
+}
+</script>

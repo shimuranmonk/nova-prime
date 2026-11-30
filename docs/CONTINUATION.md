@@ -1,6 +1,12 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · MSYNC built-in drill references
+## Review branch · Training source management
+
+- `refactor/training-source-management` starts from GitHub main `dc59442`. It extracts Music library rendering and actions and the tablet audio and playlist dialogs. The shared Training Mode refresh stays in place.
+- All 251 Node tests passed. Chromium verified the 390 × 844 phone and 1280 × 800 tablet workflows. The 74-file build and Android ZIP verified. See the [handover](HANDOVER.md#training-source-management-review).
+- Review the branch before merging. The wider browser CI and physical verification work remain open.
+
+## Main checkpoint · MSYNC built-in drill references
 
 - The verified change from `e377ad9` is integrated into GitHub main on baseline `ebc8265`. All 251 tests passed and the Android ZIP verified. Built-in drill actions and MSYNC attachment now explain which program each mode uses. See the [MSYNC guide](MSYNC.md).
 - Dashboard refactoring awaits a separate discussion with the maintainer. Existing physical verification cases remain open.
