@@ -243,6 +243,11 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .preview-marker.warning { outline: 3px solid rgba(246,185,59,.72); }
 .preview-marker.selected { outline: 3px solid var(--ink); }
 .preview-marker.disabled { opacity: .42; }
+.placement-grid { position: absolute; inset: 50% 0 0; width: 100%; height: 50%; pointer-events: none; }
+.placement-grid line { stroke: rgb(255 255 255 / 24%); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.placement-grid line.major { stroke: rgb(255 214 85 / 62%); }
+.editor-tablet-stage .placement-grid { inset: 0 0 0 50%; width: 50%; height: 100%; }
+#editor-dialog [data-grid-toggle][aria-pressed="true"] { background: var(--teal-soft); border-color: var(--teal); color: var(--teal-dark); }
 .placement-path { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
 .placement-path line { fill: none; stroke: #ffd23f; stroke-width: 3; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
 .placement-path .placement-coordinate { stroke-width: 2; stroke-dasharray: 6 5; }
@@ -962,7 +967,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 #editor-dialog .editor-icon-action:disabled { opacity: .45; }
 #editor-dialog .placement-picker {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px;
   margin-bottom: 4px;
@@ -1345,10 +1350,23 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .editor-tablet-stage .table-landing-zone { inset: 0 0 0 50%; border-top: 0; }
 .editor-tablet-stage .table-label.player { inset: 7px 8px auto auto; }
 
-.tablet-move-controls { display: flex; gap: 4px; }
-.tablet-spin-row { display: flex; justify-content: flex-end; margin-top: 8px; }
-#editor-dialog .tablet-spin-switch[aria-checked="true"] { background: var(--teal-soft); color: var(--teal-dark); border-color: var(--teal); }
-#editor-dialog .tablet-move-controls button { padding-inline: 7px; white-space: nowrap; }
+.tablet-move-controls { display: flex; gap: 6px; margin-block: 4px 12px; }
+#editor-dialog .editor-tablet-stage .tablet-table-display-tools {
+  grid-column: 1;
+  grid-row: 1;
+  place-self: center end;
+  display: flex;
+  gap: 5px;
+}
+#editor-dialog :is(.tablet-spin-switch, .tablet-move-controls .editor-icon-action) {
+  background: #ffd43b;
+  color: #171717;
+  border-color: #655012;
+}
+#editor-dialog :is(.tablet-spin-switch, .tablet-move-controls .editor-icon-action):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
 #editor-dialog .editor-tablet-parameters .variant-heading { flex-wrap: wrap; }
 
 #editor-dialog .tablet-robot-tools .editor-icon-action { min-height: 44px; }
@@ -1360,13 +1378,14 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 }
 #editor-dialog .editor-tablet-parameters .tablet-single-ball-fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
 }
 #editor-dialog .tablet-range {
   grid-template-columns: minmax(0, 1fr) 3.4rem;
+  column-gap: 10px;
   align-items: center;
-  margin-block: 4px;
+  margin: 0 2px 0 0;
 }
 #editor-dialog .tablet-range > span {
   grid-column: 1 / -1;

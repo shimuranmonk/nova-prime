@@ -19,9 +19,20 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   expect(Math.abs(middle.x + middle.width / 2 - (table.x + table.width / 2))).toBeLessThan(2);
   await expect(editor.locator('footer .tablet-placement-readout')).toBeVisible();
   await expect(editor.locator('.preview-panel .tablet-placement-readout')).toHaveCount(0);
-  const columns = editor.locator(".tablet-single-ball-fields > div");
-  await expect(columns.nth(0).getByRole("spinbutton")).toHaveCount(4);
-  await expect(columns.nth(1).getByRole("spinbutton")).toHaveCount(3);
+  const rows = editor.locator(".tablet-single-ball-fields > .tablet-range");
+  await expect(rows).toHaveCount(7);
+  const railBounds = await rows.getByRole("slider").evaluateAll(sliders => sliders.map(slider => {
+    const bounds = slider.getBoundingClientRect();
+    return { x: bounds.x, y: bounds.y, width: bounds.width };
+  }));
+  const valueBounds = await rows.getByRole("spinbutton").evaluateAll(fields => fields.map(field => field.getBoundingClientRect().right));
+  expect(new Set(railBounds.map(bounds => bounds.x)).size).toBe(1);
+  expect(new Set(railBounds.map(bounds => bounds.width)).size).toBe(1);
+  expect(new Set(railBounds.map(bounds => bounds.y)).size).toBe(7);
+  expect(Math.min(...railBounds.map(bounds => bounds.width))).toBeGreaterThan(150);
+  expect(new Set(valueBounds).size).toBe(1);
+  const panel = await editor.locator(".ball-panel").boundingBox();
+  expect(panel.x + panel.width - valueBounds[0]).toBeGreaterThan(8);
   const speed = editor.getByRole("spinbutton", { name: "Speed value" });
   const spin = editor.getByRole("spinbutton", { name: "Spin value" });
   const originalMax = await spin.getAttribute("max");
@@ -42,13 +53,20 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   await expect(editor.locator(".tablet-tray-actions [data-step-delete]")).toBeVisible();
   await expect(editor.locator(".tablet-move-controls").getByRole("button", { name: "Move ball left" })).toBeVisible();
   const spinType = editor.getByRole("switch", { name: "Backspin" });
-  await expect(spinType).toHaveText("Topspin");
-  expect((await spinType.boundingBox()).y).toBeGreaterThan((await columns.nth(1).boundingBox()).y + (await columns.nth(1).boundingBox()).height);
+  const spinBounds = await spinType.boundingBox();
+  expect(spinBounds.y + spinBounds.height).toBeLessThanOrEqual(table.y);
+  expect(Math.abs(spinBounds.x + spinBounds.width - (table.x + table.width))).toBeLessThan(3);
+  const reorder = await editor.locator(".tablet-move-controls").boundingBox();
+  expect(reorder.y + reorder.height).toBeLessThan((await rows.first().boundingBox()).y);
+  await expect(spinType).toHaveCSS("background-color", "rgb(255, 212, 59)");
+  await expect(spinType).toHaveCSS("color", "rgb(23, 23, 23)");
+  await expect(spinType).toHaveAttribute("title", /Topspin/);
+  const topIcon = await spinType.locator("svg").innerHTML();
   await spinType.click();
-  await expect(spinType).toHaveText("Backspin");
   await expect(spinType).toHaveAttribute("aria-checked", "true");
+  expect(await spinType.locator("svg").innerHTML()).not.toBe(topIcon);
   await spinType.click();
-  await expect(spinType).toHaveText("Topspin");
+  await expect(spinType).toHaveAttribute("aria-checked", "false");
 
   const tray = editor.locator("[data-placement-picker]");
   await tray.getByRole("button", { name: "Add ball" }).click();

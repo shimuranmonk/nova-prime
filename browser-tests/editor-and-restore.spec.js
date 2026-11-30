@@ -24,6 +24,23 @@ test("Visual Ball Editor sliders have accessible names", async ({ page }, testIn
   }
 
   const editor = page.getByRole("dialog", { name: "Visual drill editor" });
+  const gridToggle = editor.getByRole("button", { name: "Player-side grid" });
+  const grid = editor.locator("[data-placement-grid]");
+  await expect(grid).toBeHidden();
+  await gridToggle.click();
+  await expect(grid).toBeVisible();
+  await expect(gridToggle).toHaveAttribute("aria-pressed", "true");
+  const gridBounds = await grid.boundingBox();
+  const table = await editor.locator("[data-placement-table]").boundingBox();
+  if (testInfo.project.name === "tablet") {
+    expect(Math.abs(gridBounds.x - (table.x + table.width / 2))).toBeLessThan(2);
+    expect(gridBounds.width).toBeLessThan(table.width / 2);
+  } else {
+    expect(Math.abs(gridBounds.y - (table.y + table.height / 2))).toBeLessThan(2);
+    expect(gridBounds.height).toBeLessThan(table.height / 2);
+  }
+  await gridToggle.click();
+  await expect(grid).toBeHidden();
   await expect(editor.getByRole("slider", { name: /^Height$/i })).toBeVisible();
   if (testInfo.project.name === "phone") {
     await editor.getByRole("tab", { name: "Parameters" }).click();
