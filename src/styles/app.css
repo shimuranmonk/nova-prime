@@ -1298,26 +1298,27 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .editor-tablet-sequence [data-inactive] { text-decoration: line-through; }
 .editor-tablet-sequence [data-preview-variant] small { margin-inline-start: 2px; }
 #editor-dialog .editor-tablet-workspace .preview-panel {
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 .editor-tablet-stage { min-height: 0; container-type: size; }
 #editor-dialog .editor-tablet-stage .table-stage {
-  --table-width: min(100cqw - 138px, (100cqh - 22px) * 1.7967);
+  --table-width: min(100cqw - 46px, (100cqh - 70px) * 1.7967);
   container-type: normal;
-  grid-template-columns: 52px var(--table-width) 30px minmax(50px, 1fr);
-  grid-template-rows: calc(var(--table-width) * .55657) 22px;
+  grid-template-columns: var(--table-width) 30px;
+  justify-content: center;
+  grid-template-rows: 48px calc(var(--table-width) * .55657) 22px;
   align-content: center;
 }
-#editor-dialog .editor-tablet-stage .table-ruler-x { grid-column: 2; grid-row: 2; }
-#editor-dialog .editor-tablet-stage .table-ruler-y { grid-column: 3; grid-row: 1; }
+#editor-dialog .editor-tablet-stage .table-ruler-x { grid-column: 1; grid-row: 3; }
+#editor-dialog .editor-tablet-stage .table-ruler-y { grid-column: 2; grid-row: 2; }
 #editor-dialog .editor-tablet-stage .table-ruler-y .ruler-tick { right: auto; left: 0; }
 #editor-dialog .editor-tablet-stage .table-ruler-y .ruler-tick small { right: auto; left: 9px; }
 #editor-dialog .editor-tablet-stage .coordinate-y { left: 4px; right: auto; }
-#editor-dialog .editor-tablet-stage .placement-height-tools { grid-column: 4; grid-row: 1; justify-self: start; margin-inline-start: 4px; }
 #editor-dialog .editor-tablet-stage .tablet-robot-tools {
   grid-column: 1;
   grid-row: 1;
-  place-self: center start;
+  display: flex;
+  place-self: center;
   margin: 0;
 }
 .tablet-placement-origin {
@@ -1334,8 +1335,8 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 #editor-dialog .editor-tablet-sequence [data-preview-step] { touch-action: none; cursor: grab; }
 .editor-tablet-sequence .tray-dragging { opacity: .55; cursor: grabbing; }
 #editor-dialog .editor-tablet-stage .table-preview {
-  grid-column: 2;
-  grid-row: 1;
+  grid-column: 1;
+  grid-row: 2;
   height: 100%;
   aspect-ratio: 2.74 / 1.525;
   background: linear-gradient(to bottom, transparent calc(50% - 1px), #ffffffb8 50%, transparent calc(50% + 1px)), #245b9b;
@@ -1356,41 +1357,53 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   color: var(--teal-dark);
 }
 #editor-dialog .editor-tablet-parameters .tablet-single-ball-fields {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(3, auto);
-  grid-auto-flow: column;
-  column-gap: 16px;
+  gap: 8px;
 }
+#editor-dialog .tablet-range {
+  grid-template-columns: minmax(0, 1fr) 3.4rem;
+  align-items: center;
+  margin-block: 4px;
+}
+#editor-dialog .tablet-range > span {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#editor-dialog .tablet-range .tablet-range-value {
+  min-height: 36px;
+  padding: 4px 3px;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
 @media (orientation: landscape) and (max-height: 520px) {
   .editor-shell-tablet > :is(.editor-header, .editor-footer) { padding-block: 3px; }
 }
 
-#editor-dialog .tablet-footer-readout {
+#editor-dialog .tablet-placement-readout {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  flex: 1;
-  width: 0;
+  gap: 4px 12px;
   min-width: 0;
-  overflow-x: auto;
-  white-space: nowrap;
+  padding-block-start: 5px;
 }
-#editor-dialog .tablet-footer-readout .placement-readout {
+#editor-dialog .tablet-placement-readout .placement-readout {
   display: flex;
   flex-direction: row;
   gap: 8px;
   margin: 0;
 }
-#editor-dialog .tablet-footer-readout .preview-outcome { margin: 0; }
+#editor-dialog .tablet-placement-readout .preview-outcome { margin: 0; }
 .editor-shell-tablet .editor-footer > div:last-child { flex: none; }
-.tablet-save-status {
-  position: absolute;
-  clip-path: inset(50%);
-}
 
 @media (max-width: 900px) {
-  #editor-dialog .tablet-footer-readout { gap: 12px; }
-  #editor-dialog .tablet-footer-readout :is(.placement-readout, .placement-readout span, .preview-outcome) {
+  #editor-dialog .tablet-placement-readout { gap: 12px; }
+  #editor-dialog .tablet-placement-readout :is(.placement-readout, .placement-readout span, .preview-outcome) {
     font-size: .64rem;
   }
   #editor-dialog .editor-shell-tablet > .editor-footer button { padding-inline: 8px; }
@@ -1410,7 +1423,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
     min-height: 48px;
   }
   #editor-dialog .editor-tablet-stage .table-stage {
-    --table-width: min(100cqw - 138px, (100cqh - 22px) * 1.7967);
+    --table-width: min(100cqw - 46px, (100cqh - 70px) * 1.7967);
   }
   #editor-dialog .editor-tablet-stage .preview-marker {
     width: 30px;
@@ -1421,7 +1434,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   #editor-dialog .editor-tablet-parameters :is(.parameter-scope-row, .step-actions) { margin-bottom: 12px; }
   #editor-dialog .editor-tablet-parameters .parameter-grid { margin-block: 8px; gap: 8px 12px; }
   #editor-dialog .editor-tablet-parameters .ball-flags { margin-top: 12px; }
-  #editor-dialog .tablet-footer-readout { gap: 20px; }
+  #editor-dialog .tablet-placement-readout { gap: 20px; }
 }
 
 #editor-dialog .editor-tablet-parameters [data-bulk-parameters] .parameter-grid {
@@ -1444,7 +1457,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   padding: 0;
   border-radius: 50%;
 }
-#editor-dialog .tablet-footer-readout .preview-outcome.ok {
+#editor-dialog .tablet-placement-readout .preview-outcome.ok {
   background: var(--surface-soft);
   color: var(--ink);
 }

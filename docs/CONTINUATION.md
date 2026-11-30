@@ -1,6 +1,11 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · Control tooltips and drill actions
+## Current checkpoint · Tablet placement and slider fields
+
+- The tablet editor shows the placement readout below the table. Robot positions are centered above the table. Moving Height into the parameter panel gives the table more space at its original aspect ratio.
+- The This Ball sliders have aligned editable value fields and show their current bounds. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode). Physical Galaxy Tab A verification remains open.
+
+## Control tooltips and drill actions
 
 - Build `0.19.4-mission-1-tablet.24` adds shared hover and keyboard-focus tooltips to interactive controls in phone and tablet layouts. The long-press drill dialog uses the active theme. See the [handover](HANDOVER.md#control-tooltips-and-drill-actions).
 - Physical #1b and Galaxy Tab A verification remain open.

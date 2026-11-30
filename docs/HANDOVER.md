@@ -1,5 +1,9 @@
 # Nova Prime project handover
 
+## Tablet placement and slider fields
+
+The tablet layout centers robot-position controls above the proportional table and places the predicted landing and bounce information below it. Speed, Spin, Drop, and Height form one column. Scatter, BPM, and Reps form the other. Each slider accepts direct number entry, and changing Speed or Drop updates the relevant Spin or Scatter limits. The phone placement and parameters layout retains its existing controls. Physical tablet verification remains open.
+
 ## Control tooltips and drill actions
 
 Build `0.19.4-mission-1-tablet.24` adds shared tooltips to buttons, icon controls, and links in both layouts. Hover or use keyboard focus to read the hint. Touch taps and long presses retain their actions. The drill actions dialog uses the active Light, Dark, Court, or Auto palette. The Android archive is `nova-prime-0.19.4-mission-1-tablet.24-release.zip`.

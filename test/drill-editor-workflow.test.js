@@ -127,7 +127,7 @@ test("placement and parameter controls edit and save the same variant", async ()
   assert.match(root.innerHTML, /tray-serve/);
   assert.match(root.innerHTML, /tray-variant/);
   assert.doesNotMatch(root.innerHTML, />VDrill Editor</);
-  assert.match(root.innerHTML, /<footer[^>]*><div class="tablet-footer-readout"[\s\S]*class="placement-readout"[\s\S]*class="preview-outcome[\s\S]*data-editor-cancel[\s\S]*data-editor-save/);
+  assert.match(root.innerHTML, /<div class="tablet-placement-readout"[\s\S]*class="placement-readout"[\s\S]*class="preview-outcome[\s\S]*data-editor-cancel[\s\S]*data-editor-save/);
   assert.equal(root.innerHTML.split('class="preview-outcome').length - 1, 1);
   assert.doesNotMatch(root.innerHTML, /data-editor-tab=|data-editor-variant=|data-placement-serve/);
   for (const selector of [

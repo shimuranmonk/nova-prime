@@ -60,6 +60,17 @@ function rangeControl(label, field, value, minimum, maximum, step = 1, suffix = 
     </div>`;
 }
 
+function tabletRange(label, field, value, min, max, step = 1) {
+  const binding = field === "scatter" ? "data-step-scatter" : `data-ball-field="${field}"`;
+  const id = `editor-parameter-${field}`;
+  return `<div class="editor-range tablet-range">
+    <span><label for="${id}">${label}</label><small>(${min} – ${max})</small></span>
+    <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" ${binding}>
+    <input class="tablet-range-value" type="number" inputmode="decimal" aria-label="${label} value"
+      data-range-value="${field}" min="${min}" max="${max}" step="${step === 1 ? 1 : 'any'}" value="${value}">
+  </div>`;
+}
+
 const editorIcons = {
   ball: '<circle cx="8" cy="12" r="5"/><path d="M18 8v8m-4-4h8"/>',
   variant: '<circle cx="6" cy="12" r="3"/><circle cx="16" cy="5" r="2"/><path d="M9 10l5-4m-5 8 5 4m4-5v8m-4-4h8"/>',
@@ -265,13 +276,13 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
             ${markers.join("")}
           </div>
           <div class="table-ruler-x" aria-hidden="true">${tabletMode ? landscapeDepthTicks : horizontalTicks}<strong class="placement-coordinate-value coordinate-x" style="left:${display.x}%">${(tabletMode ? point.yCm : point.xCm).toFixed(0)}</strong></div>
-          <div class="placement-height-tools">
+          ${tabletMode ? "" : `<div class="placement-height-tools">
             ${tabletMode ? "" : `<button class="editor-icon-action serve-toggle" type="button" data-placement-serve aria-pressed="${serve}" aria-label="Serve ball" title="${serve ? "Switch to normal ball" : "Switch to serve ball"}">${editorIcon("serve")}</button>`}
             <div class="height-adjuster"><label for="editor-placement-height">Height</label><input id="editor-placement-height" type="range" min="-50" max="100" step="1" value="${selectedStep.variants[selectedVariant].height}" data-ball-field="height"><output>${selectedStep.variants[selectedVariant].height}</output></div>
-          </div>
+          </div>`}
         </div>
         ${tabletMode ? "</div>" : ""}
-        ${tabletMode ? "" : `<div class="placement-bottom">
+        ${tabletMode ? renderTabletReadout(selectedStep.variants[selectedVariant]) : `<div class="placement-bottom">
           ${renderPlacementReadout(point)}
           ${renderAimFit(selectedStep.variants[selectedVariant])}
           ${editorTab === "placement" ? renderEditorActions(valid, true) : ""}
@@ -326,21 +337,33 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
           <button type="button" data-step-duplicate ${program.steps.length >= DRILL_STEP_LIMIT ? "disabled" : ""}>Duplicate</button>
           <button type="button" class="danger-button" data-step-delete ${canDeleteStep(program, step) ? "" : "disabled"}>Delete</button>
         </div>`}
-        <div class="editor-range"><span><label for="editor-step-scatter">Scatter</label><output>${step.scatter}</output></span><input id="editor-step-scatter" type="range" min="0" max="${scatterMaximum}" step="0.5" value="${Math.min(step.scatter, scatterMaximum)}" data-step-scatter></div>
+        ${tabletMode ? "" : `<div class="editor-range"><span><label for="editor-step-scatter">Scatter</label><output>${step.scatter}</output></span><input id="editor-step-scatter" type="range" min="0" max="${scatterMaximum}" step="0.5" value="${Math.min(step.scatter, scatterMaximum)}" data-step-scatter></div>`}
         <div class="variant-heading">${tabletMode ? "" : `<div class="variant-tabs" role="tablist" aria-label="Ball variants">${step.variants.map((_, index) => `<button type="button" role="tab" data-editor-variant="${index}" class="${index === activeVariant ? "selected" : ""}" aria-selected="${index === activeVariant}">Ball ${ballLabel(stepIndex, index, step.variants.length)}</button>`).join("")}</div>`}
         <div class="ball-kind" role="group" aria-label="Spin type"><button type="button" data-ball-type="top" class="${ball.type === "top" ? "selected" : ""}" aria-pressed="${ball.type === "top"}">Topspin</button><button type="button" data-ball-type="back" class="${ball.type === "back" ? "selected" : ""}" aria-pressed="${ball.type === "back"}">Backspin</button></div>
         ${tabletMode ? `<div class="tablet-move-controls" role="group" aria-label="Move ball">
           <button type="button" data-step-move="-1" ${stepIndex === 0 ? "disabled" : ""}>Move L</button>
           <button type="button" data-step-move="1" ${stepIndex === program.steps.length - 1 ? "disabled" : ""}>Move R</button>
         </div>` : ""}</div>
-        <div class="parameter-grid${tabletMode ? " tablet-single-ball-fields" : ""}">
+        ${tabletMode ? `<div class="tablet-single-ball-fields">
+          <div>
+            ${tabletRange("Speed", "speed", ball.speed, 0, 10, 0.5)}
+            ${tabletRange("Spin", "spin", ball.spin, 0, spinMaximum, 0.5)}
+            ${tabletRange("Drop", "drop", ball.drop, -10, 10, 0.5)}
+            ${tabletRange("Height", "height", ball.height, -50, 100)}
+          </div>
+          <div>
+            ${tabletRange("Scatter", "scatter", step.scatter, 0, scatterMaximum, 0.5)}
+            ${tabletRange("BPM", "bpm", ball.bpm, 30, 90)}
+            ${tabletRange("Reps", "repetitions", ball.repetitions, 1, 100)}
+          </div>
+        </div>` : `<div class="parameter-grid">
           ${rangeControl("Speed", "speed", ball.speed, 0, 10, 0.5)}
           ${rangeControl("Spin", "spin", ball.spin, 0, spinMaximum, 0.5, ` / ${spinMaximum}`)}
-          ${tabletMode ? "" : rangeControl("Height", "height", ball.height, -50, 100, 1)}
+          ${rangeControl("Height", "height", ball.height, -50, 100, 1)}
           ${rangeControl("Drop", "drop", ball.drop, -10, 10, 0.5)}
           ${rangeControl("BPM", "bpm", ball.bpm, 30, 90, 1)}
           ${rangeControl("Reps", "repetitions", ball.repetitions, 1, 100, 1)}
-        </div>
+        </div>`}
         <div class="ball-flags">
           <label class="editor-switch"><input type="checkbox" data-step-enabled ${step.enabled ? "checked" : ""}><span>Active</span></label>
           <label class="editor-switch" title="Serve: first bounce on the robot side"><input type="checkbox" data-ball-serve ${isServeBall(ball) ? "checked" : ""}><span>Serve</span></label>
@@ -371,7 +394,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     const flight = result.ok
       ? (result.secondBounce ? "2 player-side bounces" : "1 player-side bounce")
       : outcomeLabel(result);
-    return `<div class="tablet-footer-readout" role="group" aria-label="Placement and predicted flight" tabindex="0">
+    return `<div class="tablet-placement-readout" role="group" aria-label="Placement and predicted flight" tabindex="0">
       ${target ? renderPlacementReadout(tablePointFromPosition(target), "Aim")
         : firstBounce ? renderPlacementReadout(result, "First bounce") : ""}
       ${renderPreviewOutcome(result, flight)}
@@ -379,8 +402,8 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     </div>`;
   }
 
-  function renderEditorActions(valid, compact = false, readout = "") {
-    return `<footer class="editor-footer">${readout}${compact ? "" : `<span${readout ? ' class="tablet-save-status"' : ""}>${dirty ? "Unsaved changes" : "No unsaved changes"}</span>`}<div>
+  function renderEditorActions(valid, compact = false) {
+    return `<footer class="editor-footer">${compact ? "" : `<span>${dirty ? "Unsaved changes" : "No unsaved changes"}</span>`}<div>
       <button class="${compact ? "editor-icon-action" : ""}" type="button" data-editor-cancel aria-label="Cancel" title="Cancel">${editorIcon("cancel")}${compact ? "" : "Cancel"}</button>
       ${tabletMode ? `<button type="button" data-editor-save-as ${valid ? "" : "disabled"}>Save Program As</button>` : ""}
       <button class="${compact ? "editor-icon-action " : ""}primary-button" type="button" data-editor-save aria-label="Save program" title="Save program" ${valid && dirty ? "" : "disabled"}>${editorIcon("save")}${compact ? "" : '<span data-save-label>Save program</span>'}</button>
@@ -434,7 +457,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
         ` : `<section class="editor-empty"><span class="editor-empty-icon">${level}</span><h3>Level ${level} has no program yet</h3><p>Start from Level ${sourceLevel}, then adjust its steps and ball parameters.</p><button class="primary-button" type="button" data-editor-create-level="${sourceLevel}">Create from Level ${sourceLevel}</button></section>`}
         ${tabletMode ? `<div class="editor-toast" role="status" aria-atomic="true" ${toast ? "" : "hidden"}>${escapeHtml(toast)}</div>` : ""}
         <p class="dialog-result" role="alert">${validation.valid ? "" : escapeHtml(validation.issues[0]?.message ?? "Program is invalid")}</p>
-        ${tabletMode || !program || editorTab === "parameters" ? renderEditorActions(validation.valid, false, tabletMode && step ? renderTabletReadout(step.variants[activeVariant]) : "") : ""}
+        ${tabletMode || !program || editorTab === "parameters" ? renderEditorActions(validation.valid) : ""}
       </div>`;
     bind();
     const tabletParameters = root.querySelector(".editor-tablet-parameters");
@@ -471,18 +494,24 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     next.disabled = picker.scrollLeft + picker.clientWidth >= picker.scrollWidth - 1;
   }
 
-  function updateBall(field, value) {
+  function updateBall(field, value, redraw = true) {
     const step = currentStep();
     if (!step) return;
     const ball = step.variants[activeVariant];
     const ranges = { speed: [0, 10], spin: [0, spinLimitForSpeed(ball.speed)], height: [-50, 100], drop: [-10, 10], bpm: [30, 90], repetitions: [1, 100] };
+    if (field === "scatter") {
+      step.scatter = clamp(value, 0, Math.min(...step.variants.map(entry => 10 - Math.abs(entry.drop))));
+      markDirty();
+      if (redraw) render();
+      return;
+    }
     requestedPositions.delete(ball);
     ball[field] = clamp(value, ...ranges[field]);
     if (field === "speed") ball.spin = Math.min(ball.spin, spinLimitForSpeed(ball.speed));
     if (field === "drop") step.scatter = Math.min(step.scatter, Math.max(0, Math.min(...step.variants.map((entry) => 10 - Math.abs(entry.drop)))));
     if (["bpm", "repetitions", "height"].includes(field)) ball[field] = Math.round(ball[field]);
     markDirty();
-    render();
+    if (redraw) render();
   }
 
   function placeActiveBall(position) {
@@ -550,36 +579,6 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     });
   }
 
-  function openValueDialog(input) {
-    if (writing || dialog.querySelector(".editor-value-prompt[open]")) return;
-    const field = input.dataset.ballField;
-    const value = currentStep().variants[activeVariant][field];
-    const step = field === "bpm" || field === "repetitions" ? 1 : "any";
-    const label = input.labels[0].textContent.trim();
-    input.value = value;
-    const prompt = document.createElement("dialog");
-    prompt.className = "drill-dialog editor-name-prompt editor-value-prompt";
-    prompt.setAttribute("aria-label", `Enter ${label}`);
-    prompt.innerHTML = `<form method="dialog">
-      <h2>Enter ${escapeHtml(label)}</h2>
-      <label>${escapeHtml(label)}<input name="value" type="number" min="${input.min}" max="${input.max}" step="${step}" value="${value}" required autofocus></label>
-      <div class="dialog-actions">
-        <button value="cancel" formnovalidate>Cancel</button>
-        <button value="ok" class="primary-button">OK</button>
-      </div>
-    </form>`;
-    const numberInput = prompt.querySelector("input");
-    prompt.addEventListener("close", () => {
-      if (prompt.returnValue === "ok" && numberInput.checkValidity()) {
-        updateBall(field, numberInput.valueAsNumber);
-      }
-      prompt.remove();
-      root.querySelector(`[data-ball-field="${field}"]`)?.focus();
-    });
-    dialog.append(prompt);
-    prompt.showModal();
-    numberInput.select();
-  }
 
   function openNameDialog(title, initialName, submitLabel, onSubmit) {
     if (writing) return;
@@ -984,7 +983,43 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
       setServe(!isServeBall(currentStep().variants[activeVariant]));
       root.querySelector("[data-placement-serve]")?.focus?.();
     });
-    root.querySelector("[data-step-scatter]")?.addEventListener("input", (event) => { currentStep().scatter = clamp(event.target.value, 0, 10); markDirty(); render(); });
+    root.querySelector("[data-step-scatter]")?.addEventListener(tabletMode ? "change" : "input", event => updateBall("scatter", event.target.value));
+    root.querySelectorAll("[data-range-value]").forEach(input => {
+      const field = input.dataset.rangeValue;
+      const original = input.value;
+      const commit = (redraw = true) => {
+        if (!Number.isFinite(input.valueAsNumber)) {
+          input.value = original;
+          return;
+        }
+        if (input.value === original) return false;
+        updateBall(field, input.valueAsNumber, redraw);
+        return true;
+      };
+      input.addEventListener("change", () => {
+        if (!commit(false)) return;
+        // Let a click that caused the blur finish before replacing its target.
+        const redraw = () => {
+          clearTimeout(timer);
+          document.removeEventListener("click", redraw);
+          if (!input.isConnected) return;
+          const focusedField = document.activeElement?.dataset.rangeValue;
+          render();
+          if (focusedField) root.querySelector(`[data-range-value="${focusedField}"]`)?.focus({ preventScroll: true });
+        };
+        const timer = setTimeout(redraw, 350);
+        document.addEventListener("click", redraw, { once: true });
+      });
+      input.addEventListener("keydown", event => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        commit();
+        root.querySelector(`[data-range-value="${field}"]`)?.focus({ preventScroll: true });
+      });
+    });
+    if (tabletMode) root.querySelectorAll(".tablet-range input[type=range]").forEach(slider => {
+      slider.addEventListener("input", () => { slider.nextElementSibling.value = slider.value; });
+    });
     root.querySelectorAll("[data-step-move]").forEach((button) => button.addEventListener("click", () => {
       const program = currentProgram();
       const index = program.steps.findIndex((step) => step.id === activeStepId);
@@ -1014,18 +1049,6 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
     root.querySelectorAll("[data-ball-type]").forEach((button) => button.addEventListener("click", () => { requestedPositions.delete(currentStep().variants[activeVariant]); currentStep().variants[activeVariant].type = button.dataset.ballType; markDirty(); render(); }));
     root.querySelectorAll("[data-ball-field]").forEach(input => {
       const field = input.dataset.ballField;
-      if (tabletMode && field !== "height") {
-        const label = input.closest?.("label");
-        if (label) {
-          label.title = "Hold to enter a value";
-          bindHold(label, () => openValueDialog(input));
-          input.addEventListener("keydown", event => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            openValueDialog(input);
-          });
-        }
-      }
       input.addEventListener("change", () => {
         if (tabletMode && dialog.querySelector(".editor-value-prompt[open]")) return;
         updateBall(field, input.value);
