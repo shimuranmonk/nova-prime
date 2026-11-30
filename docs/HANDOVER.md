@@ -1,8 +1,10 @@
 # Nova Prime project handover
 
-## Tablet placement and slider fields
+## Tablet editor build .25
 
-The tablet layout centers robot-position controls above the proportional table and places the predicted landing and bounce information at the left of the save and cancel footer. The tray starts with two reorder icons, separate from its scroll controls. A Topspin/Backspin switch sits below the slider columns. Speed, Spin, Drop, and Height form one column. Scatter, BPM, and Reps form the other. Each slider accepts direct number entry, and changing Speed or Drop updates the relevant Spin or Scatter limits. The phone placement and parameters layout retains its existing controls. Physical tablet verification remains open.
+Build `0.19.4-mission-1-tablet.25` includes the repositioned placement readout, player-side grid, editable sliders, side-by-side BPM and Reps, and touch drag reordering. The tank marker matches the tablet toolbar buttons at 48 × 48 CSS pixels at 1280 × 800. Middle remains available while the side-position buttons are disabled.
+
+The Android archive is `nova-prime-0.19.4-mission-1-tablet.25-release.zip`. Chromium verified the tablet layout and the build verifier checked the production bundle. Physical tablet and robot checks remain open.
 
 ## Control tooltips and drill actions
 

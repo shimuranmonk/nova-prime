@@ -56,7 +56,12 @@ test("tablet table rulers, robot controls and tray reordering", async ({ page },
   await expect(editor.getByRole("spinbutton", { name: "Height value" })).toBeVisible();
   const origin = editor.locator("svg.tablet-placement-origin");
   await expect(origin).toBeVisible();
-  expect((await origin.boundingBox()).width).toBeLessThanOrEqual(20);
+  const originBounds = await origin.boundingBox();
+  const gridButton = await editor.getByRole("button", { name: "Player-side grid" }).boundingBox();
+  expect(originBounds.width).toBe(gridButton.width);
+  expect(originBounds.height).toBe(gridButton.height);
+  expect(originBounds.x).toBeGreaterThanOrEqual(table.x);
+  expect(Math.abs(originBounds.y + originBounds.height / 2 - (table.y + table.height / 2))).toBeLessThan(2);
   expect(table.width / table.height).toBeCloseTo(2.74 / 1.525, 1);
   await expect(editor.locator(".tablet-tray-actions button")).toHaveCount(4);
   await expect(editor.locator(".tablet-tray-actions [data-step-duplicate]")).toBeVisible();

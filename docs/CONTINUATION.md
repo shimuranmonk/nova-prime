@@ -1,9 +1,9 @@
 # Nova Prime continuation memory
 
-## Current checkpoint · Tablet placement and slider fields
+## Current checkpoint · Tablet editor build .25
 
-- The tablet editor shows the placement readout in the footer and uses the reclaimed space for the table. Ball reorder icons sit at the start of the tray, and a single spin toggle sits below the slider columns. Robot positions are centered above the table. Moving Height into the parameter panel gives the table more space at its original aspect ratio.
-- The This Ball sliders have aligned editable value fields and show their current bounds. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode). Physical Galaxy Tab A verification remains open.
+- Build `0.19.4-mission-1-tablet.25` includes the player-side grid, inline slider values, BPM and Reps side by side, and drag reordering. The tank origin marker matches the Grid and Spin buttons at the Galaxy Tab A viewport. Middle is the available robot-position control.
+- Chromium verified the editor at 1280 × 800. Physical Galaxy Tab A verification and #1b remain open. See the [editor guide](INTERACTIVE_EDITOR.md#tablet-mode) and the [handover](HANDOVER.md#tablet-editor-build-25).
 
 ## Control tooltips and drill actions
 

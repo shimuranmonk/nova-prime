@@ -1309,7 +1309,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 #editor-dialog .editor-tablet-workspace .preview-panel {
   grid-template-rows: minmax(0, 1fr);
 }
-.editor-tablet-stage { min-height: 0; container-type: size; }
+.editor-tablet-stage { --tablet-toolbar-icon-size: 44px; min-height: 0; container-type: size; }
 #editor-dialog .editor-tablet-stage .table-stage {
   --table-width: min(100cqw - 46px, (100cqh - 70px) * 1.7967);
   container-type: normal;
@@ -1332,10 +1332,10 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 }
 .tablet-placement-origin {
   position: absolute;
-  left: 3%;
+  left: max(3%, calc(var(--tablet-toolbar-icon-size) / 2));
   top: 50%;
-  width: 18px;
-  height: 14px;
+  width: var(--tablet-toolbar-icon-size);
+  height: var(--tablet-toolbar-icon-size);
   z-index: 2;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -1359,6 +1359,10 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   place-self: center end;
   display: flex;
   gap: 5px;
+}
+#editor-dialog .tablet-table-display-tools .editor-icon-action {
+  width: var(--tablet-toolbar-icon-size);
+  height: var(--tablet-toolbar-icon-size);
 }
 #editor-dialog .tablet-spin-switch {
   background: #ffd43b;
@@ -1443,6 +1447,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 }
 
 @media (orientation: landscape) and (min-width: 1180px) and (min-height: 700px) {
+  .editor-tablet-stage { --tablet-toolbar-icon-size: 48px; }
   #editor-dialog .editor-tablet-workspace {
     grid-template-columns: minmax(0, 2.5fr) minmax(340px, 1fr);
     gap: 12px;
