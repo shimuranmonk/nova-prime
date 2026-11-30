@@ -1,5 +1,12 @@
 # Nova Prime project handover
 
+## Browser regression CI
+
+- Architecture item #2 adds a separate Chromium job to the existing GitHub Actions workflow. It runs on pull requests and the workflow's existing branch filters. Failed browser runs retain screenshots and traces.
+- The suite runs at 390 × 844 and 1280 × 800. It checks editor slider names, backup preview and cancellation, dialog colors in Light, Dark, Court and Auto, and reuses the Training Mode playlist, selection, scroll and focus checks.
+- Local verification passed all 11 Chromium checks, 251 Node tests and the 74-file production bundle verifier. Run with `npm ci`, `npx playwright install --only-shell chromium`, and `npm run test:browser`. The suite uses isolated browser contexts and a loopback server. Browser fixtures stay outside the release package.
+- The maintainer plans a week of normal robot use. This browser suite gives no evidence about Bluetooth timing, physical placement, or behavior during real sessions. The physical run sheet remains the record for those results.
+
 ## Training source management review
 
 - Architecture item #4 integrates reviewed branch commit `a033b71` onto main baseline `dc59442`. `src/app/music-management.js` renders and binds the Music library and defines the tablet audio and playlist actions. The application shell owns routing, source selection, and the existing shared refresh. A successful tablet source edit returns keyboard focus to the action button when it remains available.

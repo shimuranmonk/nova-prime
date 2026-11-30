@@ -1,5 +1,10 @@
 # Nova Prime continuation memory
 
+## Review branch · Browser regression CI
+
+- Architecture item #2 is on `feature/browser-regression-ci`, based on main `4fb1bc5`. GitHub Actions runs the focused Chromium checks at 390 × 844 and 1280 × 800. See the [handover](HANDOVER.md#browser-regression-ci).
+- Architecture item #1 remains open. The maintainer plans one week of normal use with the physical robot. Record observations in the [physical test run sheet](PHYSICAL_TEST_RUN.md) separately from browser results.
+
 ## Main checkpoint · Architecture items #3 and #4
 
 - Item #4 integrates reviewed branch commit `a033b71` onto main baseline `dc59442`. It extracts Music library rendering and actions and the tablet audio and playlist dialogs. The shared Training Mode refresh stays in place.

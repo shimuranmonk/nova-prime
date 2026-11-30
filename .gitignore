@@ -8,3 +8,5 @@ node_modules/
 
 dist-release*/
 nova-prime-*-release.zip
+test-results/
+playwright-report/

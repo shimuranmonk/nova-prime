@@ -15,6 +15,10 @@
     "package:physical-test": "python scripts/package-physical-test.py",
     "preview": "node scripts/serve.mjs",
     "test": "node --test test",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
   }
 }
