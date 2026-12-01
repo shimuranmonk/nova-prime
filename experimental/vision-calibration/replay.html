@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova Prime A55 clip replay</title>
+<style>
+  body { margin: 1rem auto; padding: 0 1rem; max-width: 56rem; font: 1rem system-ui; }
+  video { display: block; max-width: 100%; max-height: 65vh; margin-block: 1rem; cursor: crosshair; }
+  button { min-height: 44px; }
+</style>
+<h1>Nova Prime A55 clip replay</h1>
+<p>Use a fixed side view and a short clip with one shot. Pause before launch, then click the player half corners in this order: near left, near right, net right, net left.</p>
+<label>Recorded clip <input type="file" accept="video/*"></label>
+<video controls playsinline muted></video>
+<button type="button" id="reset">Reset corners</button>
+<button type="button" id="analyze" disabled>Analyze from current position</button>
+<p role="status" id="status">Choose a local video.</p>
+<script type="module" src="./replay.js"></script>
+</html>
