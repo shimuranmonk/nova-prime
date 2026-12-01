@@ -89,6 +89,16 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
     root.innerHTML = `<div class="calibration-shell">
       <header class="editor-header"><div><span class="eyebrow">GUIDED CALIBRATION</span><h2>Set up the table</h2><p>One ball per tap</p></div><button class="icon-button" type="button" data-cal-close aria-label="Close calibration">×</button></header>
       <main class="calibration-setup">
+        <fieldset class="calibration-method">
+          <legend>Calibration method</legend>
+          <div class="calibration-method-options">
+            <label><input type="radio" name="calibration-method" checked> Manual Calibration</label>
+            <div>
+              <label><input type="radio" name="calibration-method" aria-describedby="calibration-auto-status" disabled> Auto Calibration</label>
+              <p id="calibration-auto-status">Coming soon. Automatic calibration is pending validation.</p>
+            </div>
+          </div>
+        </fieldset>
         <section class="calibration-intro"><strong>Nova Prime will guide the measurements.</strong><p>Connect your Nova S Pro before opening calibration. Place it centered and flush with the end line, facing straight ahead with its head at 0°. Use that setup for training.</p></section>
         <div class="calibration-form-grid">
           <label><span>Profile name</span><input data-cal-name maxlength="50" value="${escapeHtml(setup.name)}"></label>
