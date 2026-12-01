@@ -1,5 +1,9 @@
 # Nova Prime project handover
 
+## A55 vision field test
+
+The vision-test build injects the camera session into the existing wizard only for the dedicated ZIP. Ordinary builds retain the manual default and disabled Auto option. Device permission, first-frame timing on the physical A55, bounce accuracy and robot behavior await field verification. All 255 Node tests passed. Desktop Chrome at phone and tablet sizes decoded the synthetic VP8 replay, verified first-frame ordering with a simulated Fire, and exercised the test bundle with a simulated camera and robot. See the [test procedure and rebuild instructions](VISION_FIELD_TEST.md) and [continuation](CONTINUATION.md).
+
 ## Tablet placement readout
 
 The maintainer confirmed that placement works on .30 and reported that Aim unreachable appeared repeatedly. The tablet footer now reports an in-table bounce outside the existing 15 cm tolerance as a distance from the aim. A predicted miss uses its specific flight badge, such as Long or Net. The .26 placement logic and fixed tank are retained. The maintainer also confirmed the compact layout fits on the Galaxy Tab A. The final .31 footer awaits device confirmation.

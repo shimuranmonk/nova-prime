@@ -1,5 +1,9 @@
 # Nova Prime continuation memory
 
+## A55 vision field test
+
+The vision branch adds a separate A55 field-test ZIP. Begin with the interior marker check and export evidence from one operator-fired shot. See the [field test](VISION_FIELD_TEST.md) and [handover](HANDOVER.md).
+
 ## Current checkpoint · Tablet placement readout
 
 - The maintainer confirmed the compact tablet layout fits and that .30 restores working placement. Candidate `0.19.4-mission-1-tablet.31` removes the generic tablet aim warning. An in-table bounce outside the aim tolerance shows its distance from the target. A predicted miss uses the existing flight outcome badge.

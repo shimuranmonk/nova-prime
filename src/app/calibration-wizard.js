@@ -26,7 +26,7 @@ function tableHtml(predicted, actual = null, enabled = true) {
   </div>`;
 }
 
-export function createCalibrationWizard({ dialog, root, service, onFire, onStop, onSaved }) {
+export function createCalibrationWizard({ dialog, root, service, onFire, onStop, onSaved, createCamera = null }) {
   let profile = null;
   let quick = false;
   let stage = "setup";
@@ -43,6 +43,25 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
   let actual = null;
   let outcome = "landed";
   let dirty = false;
+  let camera = null;
+  let attempt = 0;
+  let evidenceLog = [];
+  let measurement = null;
+  let photo = null;
+  function downloadEvidence() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(evidenceLog, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = "nova-vision-session.json"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function closeCamera() {
+    attempt++;
+    camera?.close();
+    camera = null;
+    measurement = null;
+    photo = null;
+  }
+  dialog.addEventListener("close", closeCamera);
 
   function current() {
     if (!planner) return { ...tests[index], ball: createBall({ ...tests[index].ball, bpm: 60 }) };
@@ -58,6 +77,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
     return pending.pred.ok ? { xCm: pending.pred.x, yCm: pending.pred.y } : null;
   }
   function nextObservation() {
+    measurement = null; photo = null;
     shotState = "ready";
     shotMessage = "";
     if (planner) pending = planner.next();
@@ -69,6 +89,9 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
     if (!previous) return;
     index--;
     if (planner) pending = planner.undo();
+    measurement = previous.cameraMeasurement ?? null; photo = null;
+    const entry = evidenceLog.find(item => item.shotId === measurement?.shotId);
+    if (entry) entry.review = "pending";
     actual = previous.actual;
     outcome = previous.outcome;
     stage = "observe";
@@ -94,11 +117,12 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
           <div class="calibration-method-options">
             <label><input type="radio" name="calibration-method" checked> Manual Calibration</label>
             <div>
-              <label><input type="radio" name="calibration-method" aria-describedby="calibration-auto-status" disabled> Auto Calibration</label>
-              <p id="calibration-auto-status">Coming soon. Automatic calibration is pending validation.</p>
+              <label><input type="radio" name="calibration-method" data-cal-auto aria-describedby="calibration-auto-status" ${createCamera ? "" : "disabled"}> Auto Calibration</label>
+              <p id="calibration-auto-status">${createCamera ? "Test build. Review each camera estimate before recording." : "Coming soon. Automatic calibration is pending validation."}</p>
             </div>
           </div>
         </fieldset>
+        <section data-camera-panel hidden></section>
         <section class="calibration-intro"><strong>Nova Prime will guide the measurements.</strong><p>Connect your Nova S Pro before opening calibration. Place it centered and flush with the end line, facing straight ahead with its head at 0°. Use that setup for training.</p></section>
         <div class="calibration-form-grid">
           <label><span>Profile name</span><input data-cal-name maxlength="50" value="${escapeHtml(setup.name)}"></label>
@@ -130,8 +154,11 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
         <section class="calibration-landing"><div class="editor-section-heading"><div><span class="eyebrow">OBSERVED LANDING</span><h3>Tap where it landed</h3></div><span class="calibration-legend"><i></i> Predicted <i></i> Observed</span></div>${tableHtml(predicted, actual, canRecord)}
           <div class="calibration-coordinate-grid"><label><span>From centre (cm)</span><input data-cal-x ${canRecord ? "" : "disabled"} type="number" min="-76" max="76" step="1" value="${actual?.xCm ?? ""}" placeholder="−76 to 76"></label><label><span>From your end line (cm)</span><input data-cal-y ${canRecord ? "" : "disabled"} type="number" min="0" max="137" step="1" value="${actual?.yCm ?? ""}" placeholder="0 to 137"></label></div>
         </section>
+        ${photo ? `<img src="${photo}" style="width:100%;height:auto" alt="Camera bounce candidate marked on the observation frame">` : ""}
         <section class="calibration-outcomes"><span>If it did not land on the table:</span><div>${["landed", "net", "long", "wide", "unseen"].map((value) => `<button type="button" data-cal-outcome="${value}" ${canRecord ? "" : "disabled"} class="${outcome === value ? "selected" : ""}">${value === "landed" ? "Landed" : value === "unseen" ? "Not seen" : value[0].toUpperCase() + value.slice(1)}</button>`).join("")}</div></section>
         <p class="dialog-result" role="alert">${escapeHtml(shotMessage)}</p>
+        ${measurement && canRecord ? '<button type="button" data-discard-shot>Discard and repeat shot</button>' : ""}
+        ${evidenceLog.length ? '<button type="button" data-export-shot>Export session evidence</button>' : ""}
       </main>
       <footer class="editor-footer"><span>${observations.length} recorded</span><div><button type="button" data-cal-undo ${observations.length && ["ready", "observe"].includes(shotState) ? "" : "disabled"}>Undo</button>${canRecord
       ? '<button class="primary-button" type="button" data-cal-record>Record & continue</button>'
@@ -151,6 +178,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
       <main class="calibration-review">
         <div class="calibration-review-grid">${observations.map((entry, entryIndex) => `<article><span>${entryIndex + 1}</span><div><strong>${escapeHtml(entry.label)}</strong><small>${entry.outcome === "landed" && Number.isFinite(entry.predicted?.xCm) ? `${Math.round(Math.hypot(entry.actual.xCm - entry.predicted.xCm, entry.actual.yCm - entry.predicted.yCm))} cm from prediction` : entry.outcome}</small></div></article>`).join("")}</div>
         ${quick ? `<section class="calibration-suggestions"><h3>Quick Check guidance</h3>${summary.comparison ? `<p>${summary.comparison.paired} paired landings of ${summary.comparison.measured} measured${summary.comparison.paired ? ` · mean error ${summary.comparison.baselineMeanCm} cm baseline, ${summary.comparison.calibratedMeanCm} cm calibrated` : ""}.</p><p>Baseline predicted a miss on ${summary.comparison.baselineMisses} measured landings. Calibrated physics predicted a miss on ${summary.comparison.calibratedMisses}.</p>` : ""}${summary.suggestions.map((item) => `<p>${escapeHtml(item)}</p>`).join("")}</section>` : `<section class="calibration-intro"><strong>What saving changes</strong><p>The fitted physics will update the Visual Editor landing marker and target placement for this centered setup. Run Quick Check afterward with fresh shots.</p></section>`}
+        ${evidenceLog.length ? '<button type="button" data-export-shot>Export session evidence</button>' : ""}
         <p class="dialog-result" role="alert"></p>
       </main>
       <footer class="editor-footer"><span>${quick ? "The saved calibration is not refitted" : "One validated local write"}</span><div><button type="button" data-cal-back>Back</button><button class="primary-button" type="button" data-cal-save>${quick ? "Save Quick Check" : "Save calibration"}</button></div></footer>
@@ -177,13 +205,29 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
     shotState = "firing";
     shotMessage = "Firing one ball. Watch for the first bounce.";
     render(true);
+    const token = ++attempt;
     try {
+      const capture = camera?.capture(createId("shot"));
+      if (capture) await capture.first;
+      if (token !== attempt || shotState !== "firing") return;
       const completed = await onFire(ball);
+      if (token !== attempt || shotState !== "firing") return;
+      if (!completed) camera?.cancel();
+      if (completed && capture) {
+        const { photo: snapshot, ...evidence } = await capture.result;
+        if (token !== attempt || shotState !== "firing") return;
+        photo = snapshot;
+        measurement = evidence;
+        evidenceLog.push({ ...evidence, review: "pending" });
+        actual = evidence.estimate ? { ...evidence.estimate } : null;
+      }
       if (shotState !== "firing") return;
       shotState = completed ? "observe" : "ready";
-      shotMessage = completed ? "Mark the landing or select a miss." : "Shot interrupted. Check the robot before retrying.";
+      shotMessage = completed ? (measurement ? measurement.reason + ". Review the point, correct it, or select the observed outcome." : "Mark the landing or select a miss.") : "Shot interrupted. Check the robot before retrying.";
     } catch (error) {
       if (shotState !== "firing") return;
+      if (token !== attempt) return;
+      camera?.cancel();
       shotState = "ready";
       shotMessage = error.message;
     }
@@ -191,6 +235,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
   }
 
   async function stopShot() {
+    attempt++; camera?.cancel();
     shotState = "stopping";
     shotMessage = "Sending Stop…";
     render(true);
@@ -209,6 +254,34 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
   }
 
   function bind() {
+    root.querySelector("[data-export-shot]")?.addEventListener("click", downloadEvidence);
+    root.querySelector("[data-discard-shot]")?.addEventListener("click", () => {
+      const entry = evidenceLog.find(item => item.shotId === measurement?.shotId);
+      if (entry) entry.review = "discarded";
+      measurement = null; photo = null; actual = null; outcome = "landed";
+      shotState = "ready"; shotMessage = ""; render(true);
+    });
+    const auto = root.querySelector("[data-cal-auto]");
+    if (auto && createCamera) {
+      const panel = root.querySelector("[data-camera-panel]");
+      const plans = [...root.querySelectorAll("[data-cal-mode]")];
+      root.querySelector("fieldset").addEventListener("change", async () => {
+        closeCamera();
+        panel.hidden = !auto.checked;
+        plans.forEach(button => { button.disabled = auto.checked; });
+        if (!auto.checked) return;
+        const session = camera = createCamera();
+        try {
+          await session.setup(panel, ready => {
+            if (session === camera) plans.forEach(button => { button.disabled = !ready; });
+          });
+        } catch (error) {
+          if (session !== camera) return;
+          closeCamera();
+          panel.textContent = error.message + " Select Manual Calibration or retry.";
+        }
+      });
+    }
     root.querySelector("[data-cal-close]")?.addEventListener("click", requestClose);
     root.querySelector("[data-cal-cancel]")?.addEventListener("click", requestClose);
     root.querySelectorAll("[data-cal-mode]").forEach((button) => button.addEventListener("click", () => {
@@ -236,7 +309,9 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
       if (planner) planner.record({ result: ({ landed: "ok", wide: "side" })[outcome] ?? outcome, x: actual?.xCm, y: actual?.yCm });
       const compareBaseline = quick && Boolean(profile?.physicsModel);
       const baseline = compareBaseline ? predictedPoint(test, setup.robotPosition) : null;
-      observations.push({ id: createId("observation"), testId: test.id, label: test.name, kind: test.kind, ball: clone(test.ball), predicted, ...(compareBaseline ? { baseline } : {}), actual: outcome === "landed" ? clone(actual) : null, outcome, recordedAt: new Date().toISOString() });
+      const entry = evidenceLog.find(item => item.shotId === measurement?.shotId);
+      if (entry) Object.assign(entry, { review: "recorded", outcome, actual: outcome === "landed" ? clone(actual) : null });
+      observations.push({ ...(measurement ? { cameraMeasurement: measurement } : {}), id: createId("observation"), testId: test.id, label: test.name, kind: test.kind, ball: clone(test.ball), predicted, ...(compareBaseline ? { baseline } : {}), actual: outcome === "landed" ? clone(actual) : null, outcome, recordedAt: new Date().toISOString() });
       dirty = true; index += 1; actual = null; outcome = "landed"; nextObservation();
     });
     root.querySelector("[data-cal-undo]")?.addEventListener("click", undoObservation);
@@ -265,6 +340,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
 
   return Object.freeze({
     open(activeProfile = null, isQuick = false) {
+      closeCamera(); evidenceLog = [];
       profile = activeProfile ? clone(activeProfile) : null;
       quick = Boolean(isQuick);
       planner = null; pending = null;
