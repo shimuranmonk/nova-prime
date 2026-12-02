@@ -1,10 +1,11 @@
+import { BATCH_SIZE, gridForLanding } from "./manual-grid.js";
 import { BOUNDS } from "./trainer-physics.js";
 import { createId } from "../shared/id.js";
 import { issue, validationResult } from "../shared/errors.js";
 
 export const CALIBRATION_SCHEMA_VERSION = 1;
 export const CALIBRATION_MODES = Object.freeze(["standard", "complete"]);
-export const CALIBRATION_OUTCOMES = Object.freeze(["landed", "net", "long", "wide", "unseen"]);
+export const CALIBRATION_OUTCOMES = Object.freeze(["landed", "net", "long", "wide", "wide-left", "wide-right", "unseen"]);
 
 export function createCalibrationProfile(overrides = {}) {
   const now = new Date().toISOString();
@@ -53,11 +54,46 @@ export function validateCalibrationProfile(profile) {
     }
   }
   if (!Array.isArray(profile.observations)) issues.push(issue("CALIBRATION_OBSERVATIONS", "Observations must be an array", "observations"));
-  else profile.observations.forEach((observation, index) => {
-    const path = `observations[${index}]`;
-    if (!CALIBRATION_OUTCOMES.includes(observation?.outcome)) issues.push(issue("CALIBRATION_OUTCOME", "Observation outcome is unsupported", `${path}.outcome`));
-    if (observation?.outcome === "landed" && (!["xCm", "yCm"].every((field) => Number.isFinite(observation.actual?.[field])) || ((!profile.physicsModel || observation.predicted != null) && !["xCm", "yCm"].every((field) => Number.isFinite(observation.predicted?.[field]))))) issues.push(issue("CALIBRATION_LANDING", "Landed observations require predicted and actual coordinates", path));
-  });
+  const checkObservations = (entries, prefix) => {
+    const groups = new Map();
+    entries.forEach((observation, index) => {
+      const path = prefix + `observations[${index}]`;
+      if (!CALIBRATION_OUTCOMES.includes(observation?.outcome)) issues.push(issue("CALIBRATION_OUTCOME", "Observation outcome is unsupported", `${path}.outcome`));
+      if (observation?.outcome === "landed" && (!["xCm", "yCm"].every((field) => Number.isFinite(observation.actual?.[field])) || ((!profile.physicsModel || observation.predicted != null) && !["xCm", "yCm"].every((field) => Number.isFinite(observation.predicted?.[field]))))) issues.push(issue("CALIBRATION_LANDING", "Landed observations require predicted and actual coordinates", path));
+      if (observation?.batchId != null) {
+        const { batchId, batchShot, secondBounce, source, actual, outcome, grid } = observation;
+        if (typeof batchId !== "string" || !batchId || !Number.isInteger(batchShot) || batchShot < 1 || batchShot > BATCH_SIZE) {
+          issues.push(issue("CALIBRATION_BATCH", "Invalid batch metadata", path));
+        }
+        const settings = ["speed", "spin", "height", "drop", "type", "bpm"].map(key => observation.ball?.[key]);
+        const signature = JSON.stringify(settings);
+        if (!groups.has(batchId)) groups.set(batchId, { signature, count: 0 });
+        const group = groups.get(batchId);
+        group.count++;
+        if (group.count !== batchShot || group.signature !== signature) {
+          issues.push(issue("CALIBRATION_BATCH", "Batch measurements must be ordered and share a configuration", path));
+        }
+        const expected = gridForLanding(actual?.xCm, actual?.yCm);
+        const valid = outcome === "landed"
+          ? expected && grid?.zone === expected.zone && grid?.quadrant === expected.quadrant &&
+            ["zone", "manual", "edge"].includes(source) && (source !== "edge" || actual.yCm === 0) &&
+            (secondBounce === null || typeof secondBounce === "boolean")
+          : actual === null && grid === null && secondBounce === null && source === "outcome";
+        if (!valid) issues.push(issue("CALIBRATION_MEASUREMENT", "Invalid landing metadata", path));
+      }
+    });
+  };
+  if (Array.isArray(profile.observations)) checkObservations(profile.observations, "");
+  if (profile.quickCheck?.observations != null) {
+    if (Array.isArray(profile.quickCheck.observations)) checkObservations(profile.quickCheck.observations, "quickCheck.");
+    else issues.push(issue("CALIBRATION_OBSERVATIONS", "Quick Check observations must be an array", "quickCheck.observations"));
+  }
+  if (profile.previousCalibration != null) {
+    const previous = profile.previousCalibration;
+    if (previous.id !== profile.id || previous.previousCalibration != null || !validateCalibrationProfile(previous).valid) {
+      issues.push(issue("CALIBRATION_BACKUP", "Invalid previous calibration", "previousCalibration"));
+    }
+  }
   if (profile.accuracy != null && (!Number.isFinite(profile.accuracy) || profile.accuracy < 0 || profile.accuracy > 200)) issues.push(issue("CALIBRATION_ACCURACY", "Calibration accuracy is outside the supported range", "accuracy"));
   if (profile.quickCheck != null && (!Number.isFinite(profile.quickCheck.meanErrorCm) || profile.quickCheck.meanErrorCm < 0)) issues.push(issue("CALIBRATION_QUICK_CHECK", "Quick Check result is invalid", "quickCheck"));
   return validationResult(issues, profile);

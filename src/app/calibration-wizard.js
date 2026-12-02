@@ -4,13 +4,14 @@ import { CENTERED_SETUP } from "../domain/calibration/trainer-physics.js";
 import { createBall } from "../domain/drills/schema.js";
 import { STANDARD_CALIBRATION_PLAN, summarizeQuickCheck } from "../domain/calibration/calculation.js";
 import { previewCalibratedBall } from "../domain/drills/preview.js";
+import { BATCH_SIZE, gridForLanding, plannerResult, quadrantCenter, summarizeBatch, validLanding } from "../domain/calibration/manual-grid.js";
 import { createId } from "../domain/shared/id.js";
 
 const clone = (value) => structuredClone(value);
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 const escapeHtml = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
-const xPercent = (x) => clamp(((x + 76.25) / 152.5) * 100, 2, 98);
-const yPercent = (y) => clamp(((137 - y) / 137) * 100, 2, 98);
+const xPercent = (x) => clamp(((x + 76.25) / 152.5) * 100, 0, 100);
+const yPercent = (y) => clamp(((137 - y) / 137) * 100, 0, 100);
 
 function predictedPoint(test, robotPosition, profile = null) {
   const result = previewCalibratedBall(test.ball, robotPosition, profile);
@@ -18,15 +19,29 @@ function predictedPoint(test, robotPosition, profile = null) {
   return null;
 }
 
-function tableHtml(predicted, actual = null, enabled = true) {
-  return `<div class="calibration-table ${enabled ? "interactive" : ""}" data-calibration-table role="img" aria-label="Player half of the table; ${enabled ? "tap the observed landing" : "landing comparison"}">
-    <span class="calibration-net">Net</span><span class="calibration-centre"></span><span class="calibration-player">Your end line</span>
+function tableHtml(predicted, enabled) {
+  return `<div class="calibration-table" aria-label="Player half, viewed from your end line">
+    <div class="calibration-zones">${Array.from({ length: 64 }, (_, index) => {
+      const zone = index + 1;
+      return `<div class="calibration-zone" data-zone="${zone}"><button class="cal-zone-picker" data-cal-zone="${zone}" aria-label="Zone ${zone}" ${enabled ? "" : "disabled"}>${zone}</button>
+        <span class="cal-zone-number" aria-hidden="true">${zone}</span>
+        <div class="cal-direct-quadrants">${quadrantButtons(zone, enabled)}</div></div>`;
+    }).join("")}</div>
     ${predicted ? `<span class="calibration-target" style="left:${xPercent(predicted.xCm)}%;top:${yPercent(predicted.yCm)}%" title="Predicted landing"></span>` : ""}
-    ${actual ? `<span class="calibration-actual" style="left:${xPercent(actual.xCm)}%;top:${yPercent(actual.yCm)}%" title="Observed landing"></span>` : ""}
+    <span class="calibration-actual" hidden title="Observed landing"></span>
   </div>`;
 }
 
-export function createCalibrationWizard({ dialog, root, service, onFire, onStop, onSaved }) {
+function quadrantButtons(zone, enabled) {
+  return Array.from({ length: 4 }, (_, index) => `<button type="button" data-cal-quadrant="${index + 1}" data-quadrant-zone="${zone}" aria-label="Zone ${zone}, quadrant ${index + 1}" ${enabled ? "" : "disabled"}>${index + 1}</button>`).join("");
+}
+
+const outcomeLabels = {
+  landed: "Landed", net: "Net", long: "Long", "wide-left": "Wide L", "wide-right": "Wide R", unseen: "Not seen",
+};
+const asResult = entry => ({ result: plannerResult(entry.outcome), x: entry.actual?.xCm, y: entry.actual?.yCm, second: entry.secondBounce });
+
+export function createCalibrationWizard({ dialog, root, service, onFire, onStop, onSaved, isTabletMode = () => false }) {
   let profile = null;
   let quick = false;
   let stage = "setup";
@@ -43,9 +58,29 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
   let actual = null;
   let outcome = "landed";
   let dirty = false;
+  let batchId, batchStart, source, secondBounce, edge, skips, history;
+  let predictionVisible = false;
+  let fireToken = 0;
+  let closing = false;
+
+  function resetMeasurement() {
+    actual = null;
+    outcome = "landed";
+    source = "manual";
+    secondBounce = null;
+    edge = false;
+  }
+  function beginBatch() {
+    batchId = createId("batch");
+    batchStart = observations.length;
+    nextObservation();
+  }
+  function remember(action, advanced) {
+    history.push({ action, advanced, index, batchId, batchStart, shotState, actual, outcome, source, secondBounce, edge });
+  }
 
   function current() {
-    if (!planner) return { ...tests[index], ball: createBall({ ...tests[index].ball, bpm: 60 }) };
+    if (!planner) return tests[index];
     return { id: `trainer-${pending.step}-${pending.n}`, name: pending.label,
       ball: createBall({ ...pending.ball, bpm: 60 }), kind: pending.kind };
   }
@@ -65,30 +100,44 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
     render();
   }
   function undoObservation() {
-    const previous = observations.pop();
+    if (shotState !== "ready") return;
+    const previous = history.pop();
     if (!previous) return;
-    index--;
-    if (planner) pending = planner.undo();
-    actual = previous.actual;
-    outcome = previous.outcome;
+    if (previous.action === "record") observations.pop();
+    else skips.pop();
+    if (planner && previous.advanced) pending = planner.undo();
+    ({ index, batchId, batchStart, shotState, actual, outcome, source, secondBounce, edge } = previous);
+    dirty = Boolean(history.length) || shotState === "observe";
     stage = "observe";
-    shotState = "observe";
     shotMessage = "";
     render();
   }
 
   async function requestClose() {
-    if (saving || shotState === "stopping") return;
-    if (dirty && !await confirmAction("Close calibration without saving these observations?", { title: "Unsaved calibration", confirmLabel: "Discard", danger: true })) return;
-    if (shotState === "firing" && !(await stopShot())) return;
-    dirty = false;
-    dialog.close();
+    if (saving || closing || shotState === "stopping") return;
+    closing = true;
+    try {
+      if (["firing", "stop-failed"].includes(shotState) && !(await stopShot())) return;
+      if (dirty && !await confirmAction("Close calibration without saving these observations?", { title: "Unsaved calibration", confirmLabel: "Discard", danger: true })) return;
+      dirty = false;
+      dialog.close();
+    } finally { closing = false; }
   }
 
   function renderSetup() {
     root.innerHTML = `<div class="calibration-shell">
       <header class="editor-header"><div><span class="eyebrow">GUIDED CALIBRATION</span><h2>Set up the table</h2><p>One ball per tap</p></div><button class="icon-button" type="button" data-cal-close aria-label="Close calibration">×</button></header>
       <main class="calibration-setup">
+        <fieldset class="calibration-method">
+          <legend>Calibration method</legend>
+          <div class="calibration-method-options">
+            <label><input type="radio" name="calibration-method" checked> Manual Calibration</label>
+            <div>
+              <label><input type="radio" name="calibration-method" aria-describedby="calibration-auto-status" disabled> Auto Calibration</label>
+              <p id="calibration-auto-status">Coming soon. Automatic calibration is pending validation.</p>
+            </div>
+          </div>
+        </fieldset>
         <section class="calibration-intro"><strong>Nova Prime will guide the measurements.</strong><p>Connect your Nova S Pro before opening calibration. Place it centered and flush with the end line, facing straight ahead with its head at 0°. Use that setup for training.</p></section>
         <div class="calibration-form-grid">
           <label><span>Profile name</span><input data-cal-name maxlength="50" value="${escapeHtml(setup.name)}"></label>
@@ -107,33 +156,53 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
   }
 
   function renderObservation(preserveScroll) {
-    const scrollTop = preserveScroll ? root.querySelector(".calibration-observation").scrollTop : 0;
+    const scrollTop = preserveScroll ? (root.querySelector(".calibration-observation")?.scrollTop ?? 0) : 0;
     const test = current();
     const predicted = currentPrediction();
     const ball = test.ball;
     const canRecord = shotState === "observe";
-    root.innerHTML = `<div class="calibration-shell">
-      <header class="editor-header"><div><span class="eyebrow">${quick ? "QUICK CHECK" : `${mode.toUpperCase()} CALIBRATION`}</span><h2>${escapeHtml(test.name)}</h2><p>${planner ? `Task ${pending.step} of ${pending.of} · shot ${index + 1}` : `Observation ${index + 1} of ${tests.length}`}</p></div><button class="icon-button" type="button" data-cal-close aria-label="Close calibration">×</button></header>
-      <div class="calibration-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${planner ? pending.of : tests.length}" aria-valuenow="${planner ? pending.step - 1 : index}"><span style="width:${Math.round((planner ? (pending.step - 1) / pending.of : index / tests.length) * 100)}%"></span></div>
+    const disabled = canRecord ? "" : "disabled";
+    root.innerHTML = `<div class="calibration-shell manual-v2 ${isTabletMode() ? "calibration-tablet" : ""}">
+      <header class="editor-header"><div><span class="eyebrow">${quick ? "QUICK CHECK" : mode.toUpperCase() + " CALIBRATION"}</span><h2>${escapeHtml(test.name)}</h2><p>Test ${planner ? pending.step : index + 1} of ${planner ? pending.of : tests.length} · Ball ${observations.length - batchStart + 1} of ${BATCH_SIZE}</p></div><button class="icon-button" type="button" data-cal-close aria-label="Close calibration">×</button></header>
+      <div class="calibration-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${planner ? pending.of : tests.length}" aria-valuenow="${planner ? pending.step - 1 : index}"><span style="width:${(planner ? (pending.step - 1) / pending.of : index / tests.length) * 100}%"></span></div>
       <main class="calibration-observation">
-        <section class="calibration-ball-card"><span class="eyebrow">NEXT BALL</span><div class="calibration-ball-values"><span><b>${ball.speed}</b> Speed</span><span><b>${ball.spin}</b> ${ball.type === "back" ? "Backspin" : "Topspin"}</span><span><b>${ball.height}</b> Height</span><span><b>${ball.drop}</b> Drop</span><span><b>${ball.bpm}</b> BPM</span></div><p>Tap Fire one ball, then record the first bounce on your half.</p>${planner ? `<p>${escapeHtml(pending.why)}</p>` : ""}${predicted ? "" : "<p>The model does not currently predict a landing on your half.</p>"}</section>
-        <section class="calibration-landing"><div class="editor-section-heading"><div><span class="eyebrow">OBSERVED LANDING</span><h3>Tap where it landed</h3></div><span class="calibration-legend"><i></i> Predicted <i></i> Observed</span></div>${tableHtml(predicted, actual, canRecord)}
-          <div class="calibration-coordinate-grid"><label><span>From centre (cm)</span><input data-cal-x ${canRecord ? "" : "disabled"} type="number" min="-76" max="76" step="1" value="${actual?.xCm ?? ""}" placeholder="−76 to 76"></label><label><span>From your end line (cm)</span><input data-cal-y ${canRecord ? "" : "disabled"} type="number" min="0" max="137" step="1" value="${actual?.yCm ?? ""}" placeholder="0 to 137"></label></div>
+        <section class="calibration-landing"><div class="cal-table-label"><span>Net</span>${predicted ? `<label><input type="checkbox" data-cal-prediction ${predictionVisible ? "checked" : ""}> Predicted landing</label>` : ""}</div>
+          ${tableHtml(predictionVisible ? predicted : null, canRecord)}
+          <div class="cal-table-label"><span>Your end line</span><span data-cal-grid-label></span></div>
+          <div class="cal-quadrant-overlay" hidden role="group" aria-label="Select quadrant">
+            <div><strong data-cal-zone-label></strong><button type="button" data-cal-dismiss-zone aria-label="Close quadrant selector">×</button></div>
+            <div data-cal-overlay-buttons></div>
+          </div>
         </section>
-        <section class="calibration-outcomes"><span>If it did not land on the table:</span><div>${["landed", "net", "long", "wide", "unseen"].map((value) => `<button type="button" data-cal-outcome="${value}" ${canRecord ? "" : "disabled"} class="${outcome === value ? "selected" : ""}">${value === "landed" ? "Landed" : value === "unseen" ? "Not seen" : value[0].toUpperCase() + value.slice(1)}</button>`).join("")}</div></section>
-        <p class="dialog-result" role="alert">${escapeHtml(shotMessage)}</p>
+        <section class="calibration-controls">
+          <div class="calibration-ball-values"><span><b>${ball.speed}</b> Speed</span><span><b>${ball.spin}</b> ${ball.type === "back" ? "Backspin" : ball.spin ? "Topspin" : "Spin"}</span><span><b>${ball.height}</b> Height</span><span><b>${ball.drop}</b> Drop</span></div>
+          <div class="calibration-coordinate-grid"><label><span>X from centre (cm)</span><input data-cal-x ${disabled} type="number" inputmode="decimal" min="-76.25" max="76.25" step="any" value="${actual?.xCm ?? ""}"></label><label><span>Y from end line (cm)</span><input data-cal-y ${disabled} ${edge ? "readonly" : ""} type="number" inputmode="decimal" min="0" max="137" step="any" value="${edge ? 0 : actual?.yCm ?? ""}"></label></div>
+          <div class="calibration-outcomes"><div>${Object.entries(outcomeLabels).map(([value, label]) => `<button type="button" data-cal-outcome="${value}" ${disabled}>${label}</button>`).join("")}
+            <button type="button" data-cal-edge ${disabled}>Edge</button></div></div>
+          <label class="cal-second">Second bounce on table <select data-cal-second ${disabled}><option value="">Unknown</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+          <p class="dialog-result" role="status">${escapeHtml(shotMessage)}</p>
+        </section>
       </main>
-      <footer class="editor-footer"><span>${observations.length} recorded</span><div><button type="button" data-cal-undo ${observations.length && ["ready", "observe"].includes(shotState) ? "" : "disabled"}>Undo</button>${canRecord
-      ? '<button class="primary-button" type="button" data-cal-record>Record & continue</button>'
+      <footer class="editor-footer"><div><button type="button" data-cal-undo ${history.length && shotState === "ready" ? "" : "disabled"}>Undo</button><button type="button" data-cal-skip ${shotState === "ready" ? "" : "disabled"}>Skip test</button></div><div>${canRecord
+      ? '<button class="primary-button" type="button" data-cal-record>Save observation</button>'
       : shotState === "ready"
         ? '<button class="primary-button" type="button" data-cal-fire>Fire one ball</button>'
-        : `<button class="danger-button" type="button" data-cal-stop ${shotState === "stopping" ? "disabled" : ""}>${shotState === "stopping" ? "Stopping…" : "Stop"}</button>`}</div></footer>
+        : `<button class="danger-button" type="button" data-cal-stop ${shotState === "stopping" ? "disabled" : ""}>${shotState === "stopping" ? "Stopping…" : shotState === "stop-failed" ? "Retry Stop" : "Stop"}</button>`}</div></footer>
     </div>`;
     root.querySelector(".calibration-observation").scrollTop = scrollTop;
+    root.querySelector("[data-cal-second]").value = secondBounce === null ? "" : secondBounce ? "yes" : "no";
+    updateMeasurement();
     bind();
   }
 
   function renderReview() {
+    const batches = new Map();
+    for (const entry of observations) {
+      if (!batches.has(entry.batchId)) batches.set(entry.batchId, []);
+      batches.get(entry.batchId).push(entry);
+    }
+    const canRefine = quick && profile.physicsModel && profile.observations.some(entry => entry.ball && entry.outcome === "landed")
+      && [...batches.values()].some(group => group.length === BATCH_SIZE && group.some(entry => entry.outcome === "landed"));
     const summary = quick ? summarizeQuickCheck(observations) : null;
     const landed = observations.filter((entry) => entry.outcome === "landed").length;
     root.innerHTML = `<div class="calibration-shell">
@@ -141,9 +210,15 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
       <main class="calibration-review">
         <div class="calibration-review-grid">${observations.map((entry, entryIndex) => `<article><span>${entryIndex + 1}</span><div><strong>${escapeHtml(entry.label)}</strong><small>${entry.outcome === "landed" && Number.isFinite(entry.predicted?.xCm) ? `${Math.round(Math.hypot(entry.actual.xCm - entry.predicted.xCm, entry.actual.yCm - entry.predicted.yCm))} cm from prediction` : entry.outcome}</small></div></article>`).join("")}</div>
         ${quick ? `<section class="calibration-suggestions"><h3>Quick Check guidance</h3>${summary.comparison ? `<p>${summary.comparison.paired} paired landings of ${summary.comparison.measured} measured${summary.comparison.paired ? ` · mean error ${summary.comparison.baselineMeanCm} cm baseline, ${summary.comparison.calibratedMeanCm} cm calibrated` : ""}.</p><p>Baseline predicted a miss on ${summary.comparison.baselineMisses} measured landings. Calibrated physics predicted a miss on ${summary.comparison.calibratedMisses}.</p>` : ""}${summary.suggestions.map((item) => `<p>${escapeHtml(item)}</p>`).join("")}</section>` : `<section class="calibration-intro"><strong>What saving changes</strong><p>The fitted physics will update the Visual Editor landing marker and target placement for this centered setup. Run Quick Check afterward with fresh shots.</p></section>`}
+        ${[...batches.values()].filter(group => group.length === BATCH_SIZE).map(group => {
+          const { dispersionCm, counts } = summarizeBatch(group.map(asResult));
+          return `<p class="calibration-batch-summary"><strong>${escapeHtml(group[0].label)}</strong> · ${Object.entries(counts).map(([result, count]) => `${count} ${{ ok: "landed", "side-left": "wide L", "side-right": "wide R", unseen: "not seen" }[result] ?? result}`).join(", ")}${dispersionCm === null ? "" : ` · RMS spread ${dispersionCm.toFixed(1)} cm`}</p>`;
+        }).join("")}
+        ${skips.map(entry => `<p>Skipped ${escapeHtml(entry.label)} · ${entry.completedShots}/3 recorded</p>`).join("")}
+        ${canRefine ? '<label><input type="checkbox" data-cal-refine> Refine the model using this check and keep the previous profile for recovery</label>' : ""}
         <p class="dialog-result" role="alert"></p>
       </main>
-      <footer class="editor-footer"><span>${quick ? "The saved calibration is not refitted" : "One validated local write"}</span><div><button type="button" data-cal-back>Back</button><button class="primary-button" type="button" data-cal-save>${quick ? "Save Quick Check" : "Save calibration"}</button></div></footer>
+      <footer class="editor-footer"><span>${quick ? "Verification by default" : "One validated local write"}</span><div><button type="button" data-cal-back>Back</button><button class="primary-button" type="button" data-cal-save>${quick ? "Save Quick Check" : "Save calibration"}</button></div></footer>
     </div>`;
     bind();
   }
@@ -154,26 +229,98 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
     else renderReview();
   }
 
+  function updateMeasurement() {
+    const grid = outcome === "landed" && actual ? gridForLanding(actual.xCm, actual.yCm) : null;
+    const marker = root.querySelector(".calibration-actual");
+    marker.hidden = !grid;
+    if (grid) {
+      marker.style.left = `${xPercent(actual.xCm)}%`;
+      marker.style.top = `${yPercent(actual.yCm)}%`;
+    }
+    root.querySelector("[data-cal-grid-label]").textContent = grid ? `Zone ${grid.zone} · ${grid.quadrant}` : "";
+    root.querySelectorAll("[data-cal-outcome]").forEach(button => {
+      const selected = !edge && button.dataset.calOutcome === outcome;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", selected);
+    });
+    root.querySelector("[data-cal-edge]").setAttribute("aria-pressed", edge);
+    root.querySelector("[data-cal-second]").disabled = shotState !== "observe" || outcome !== "landed";
+    const status = root.querySelector("[role=status]");
+    if ((grid || outcome !== "landed") && status.hasAttribute("data-invalid-landing")) {
+      status.removeAttribute("data-invalid-landing");
+      status.textContent = "";
+    }
+  }
+
   function setActualFromFields() {
-    const xValue = root.querySelector("[data-cal-x]")?.value ?? "";
-    const yValue = root.querySelector("[data-cal-y]")?.value ?? "";
+    const xValue = root.querySelector("[data-cal-x]").value;
+    const yValue = root.querySelector("[data-cal-y]").value;
     const x = Number(xValue), y = Number(yValue);
-    actual = xValue !== "" && yValue !== "" && Number.isFinite(x) && Number.isFinite(y) ? { xCm: clamp(x, -76.25, 76.25), yCm: clamp(y, 0, 137) } : null;
+    actual = xValue !== "" && yValue !== "" && validLanding(x, y) ? { xCm: x, yCm: y } : null;
+    outcome = "landed";
+    source = edge ? "edge" : "manual";
+    updateMeasurement();
+  }
+
+  function recordObservation() {
+    if (shotState !== "observe") return;
+    if (outcome === "landed" && !actual) {
+      const status = root.querySelector("[role=status]");
+      status.setAttribute("data-invalid-landing", "");
+      status.textContent = "Select a quadrant or enter coordinates within the table bounds.";
+      return;
+    }
+    const test = current();
+    const predicted = currentPrediction();
+    const batchShot = observations.length - batchStart + 1;
+    const complete = batchShot === BATCH_SIZE;
+    remember("record", complete);
+    const landing = outcome === "landed" ? clone(actual) : null;
+    const baseline = quick && profile.physicsModel ? { baseline: predictedPoint(test, setup.robotPosition) } : {};
+    observations.push({ id: createId("observation"), testId: test.id, label: test.name, kind: test.kind,
+      batchId, batchShot, ball: clone(test.ball), predicted, ...baseline, actual: landing, outcome,
+      source: landing ? source : "outcome", grid: landing ? gridForLanding(landing.xCm, landing.yCm) : null,
+      secondBounce: landing ? secondBounce : null, recordedAt: new Date().toISOString() });
+    dirty = true;
+    resetMeasurement();
+    if (complete) {
+      if (planner) planner.recordBatch(observations.slice(batchStart).map(asResult));
+      index++;
+      beginBatch();
+    } else {
+      shotState = "ready";
+      shotMessage = "";
+      render(true);
+    }
+  }
+
+  function skipTest() {
+    if (shotState !== "ready") return;
+    remember("skip", true);
+    const test = current();
+    skips.push({ testId: test.id, label: test.name, batchId, completedShots: observations.length - batchStart });
+    if (planner) planner.skipTask();
+    index++;
+    dirty = true;
+    resetMeasurement();
+    beginBatch();
   }
 
   async function fireShot() {
-    if (shotState !== "ready") return;
+    if (closing || shotState !== "ready") return;
+    const token = ++fireToken;
     const ball = current().ball;
     shotState = "firing";
     shotMessage = "Firing one ball. Watch for the first bounce.";
     render(true);
     try {
       const completed = await onFire(ball);
-      if (shotState !== "firing") return;
+      if (token !== fireToken || shotState !== "firing") return;
       shotState = completed ? "observe" : "ready";
-      shotMessage = completed ? "Mark the landing or select a miss." : "Shot interrupted. Check the robot before retrying.";
+      if (completed) dirty = true;
+      shotMessage = completed ? "" : "Shot interrupted. Check the robot before retrying.";
     } catch (error) {
-      if (shotState !== "firing") return;
+      if (token !== fireToken || shotState !== "firing") return;
       shotState = "ready";
       shotMessage = error.message;
     }
@@ -181,6 +328,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
   }
 
   async function stopShot() {
+    ++fireToken;
     shotState = "stopping";
     shotMessage = "Sending Stop…";
     render(true);
@@ -188,12 +336,13 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
       const result = await onStop();
       if (result?.status !== "EXECUTED") throw new Error("Stop could not be verified.");
       shotMessage = "Stop sent. Check that the robot is stationary.";
+      shotState = "ready";
       return true;
     } catch (error) {
       shotMessage = `${error.message} Check the robot before retrying.`;
+      shotState = "stop-failed";
       return false;
     } finally {
-      shotState = "ready";
       render(true);
     }
   }
@@ -206,29 +355,80 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
       setup.name = root.querySelector("[data-cal-name]").value;
       const serves = root.querySelector("[data-cal-serves]").value === "include";
       setup.ballNotes = root.querySelector("[data-cal-notes]").value;
+      setup.serves = serves;
       planner = new AdaptiveCalibrationPlan({ setup: CENTERED_SETUP, serves, cover: mode === "complete" ? 15 : 0 });
-      nextObservation();
+      beginBatch();
     }));
     root.querySelector("[data-cal-fire]")?.addEventListener("click", fireShot);
     root.querySelector("[data-cal-stop]")?.addEventListener("click", stopShot);
-    root.querySelector(".calibration-table.interactive")?.addEventListener("click", (event) => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      actual = { xCm: Math.round(((event.clientX - rect.left) / rect.width) * 152.5 - 76.25), yCm: Math.round((1 - (event.clientY - rect.top) / rect.height) * 137) };
-      outcome = "landed"; render(true);
-    });
-    root.querySelectorAll("[data-cal-x], [data-cal-y]").forEach((input) => input.addEventListener("input", () => { setActualFromFields(); outcome = "landed"; root.querySelectorAll("[data-cal-outcome]").forEach((button) => button.classList.toggle("selected", button.dataset.calOutcome === outcome)); }));
-    root.querySelectorAll("[data-cal-outcome]").forEach((button) => button.addEventListener("click", () => { outcome = button.dataset.calOutcome; render(true); }));
-    root.querySelector("[data-cal-record]")?.addEventListener("click", () => {
-      if (shotState !== "observe") return;
-      if (outcome === "landed" && !actual) { root.querySelector("[role=alert]").textContent = "Tap the table or enter landing coordinates first."; return; }
-      const test = current();
+    const overlay = root.querySelector(".cal-quadrant-overlay");
+    const selectQuadrant = (button) => {
+      actual = quadrantCenter(Number(button.dataset.quadrantZone), Number(button.dataset.calQuadrant));
+      outcome = "landed";
+      source = "zone";
+      edge = false;
+      render(true);
+      root.querySelector("[data-cal-record]").focus({ preventScroll: true });
+    };
+    root.querySelectorAll("[data-cal-zone]").forEach(button => button.addEventListener("click", () => {
+      const zone = Number(button.dataset.calZone);
+      overlay.hidden = false;
+      overlay.querySelector("[data-cal-zone-label]").textContent = `Zone ${zone}`;
+      overlay.querySelector("[data-cal-overlay-buttons]").innerHTML = quadrantButtons(zone, true);
+      overlay.querySelectorAll("[data-cal-quadrant]").forEach(choice => choice.addEventListener("click", () => selectQuadrant(choice)));
+      overlay.querySelector("[data-cal-quadrant]").focus({ preventScroll: true });
+      root.querySelector("[data-cal-dismiss-zone]").onclick = () => {
+        overlay.hidden = true;
+        button.focus({ preventScroll: true });
+      };
+      overlay.onkeydown = event => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          root.querySelector("[data-cal-dismiss-zone]").click();
+        }
+      };
+    }));
+    root.querySelectorAll(".cal-direct-quadrants button").forEach(button => button.addEventListener("click", () => selectQuadrant(button)));
+    root.querySelector("[data-cal-prediction]")?.addEventListener("change", event => {
+      predictionVisible = event.currentTarget.checked;
       const predicted = currentPrediction();
-      if (planner) planner.record({ result: ({ landed: "ok", wide: "side" })[outcome] ?? outcome, x: actual?.xCm, y: actual?.yCm });
-      const compareBaseline = quick && Boolean(profile?.physicsModel);
-      const baseline = compareBaseline ? predictedPoint(test, setup.robotPosition) : null;
-      observations.push({ id: createId("observation"), testId: test.id, label: test.name, kind: test.kind, ball: clone(test.ball), predicted, ...(compareBaseline ? { baseline } : {}), actual: outcome === "landed" ? clone(actual) : null, outcome, recordedAt: new Date().toISOString() });
-      dirty = true; index += 1; actual = null; outcome = "landed"; nextObservation();
+      const table = root.querySelector(".calibration-table");
+      table.querySelector(".calibration-target")?.remove();
+      if (predictionVisible && predicted) {
+        const marker = document.createElement("span");
+        marker.className = "calibration-target";
+        marker.style.left = `${xPercent(predicted.xCm)}%`;
+        marker.style.top = `${yPercent(predicted.yCm)}%`;
+        marker.title = "Predicted landing";
+        table.append(marker);
+      }
     });
+    root.querySelectorAll("[data-cal-x], [data-cal-y]").forEach(input => input.addEventListener("input", setActualFromFields));
+    root.querySelector("[data-cal-second]")?.addEventListener("change", event => {
+      const { value } = event.currentTarget;
+      secondBounce = value === "" ? null : value === "yes";
+    });
+    root.querySelectorAll("[data-cal-outcome]").forEach(button => button.addEventListener("click", () => {
+      outcome = button.dataset.calOutcome;
+      edge = false;
+      root.querySelector("[data-cal-y]").readOnly = false;
+      if (outcome === "landed") setActualFromFields();
+      else {
+        secondBounce = null;
+        root.querySelector("[data-cal-second]").value = "";
+        updateMeasurement();
+      }
+    }));
+    root.querySelector("[data-cal-edge]")?.addEventListener("click", () => {
+      edge = true;
+      const y = root.querySelector("[data-cal-y]");
+      y.value = "0";
+      y.readOnly = true;
+      setActualFromFields();
+      root.querySelector("[data-cal-x]").focus();
+    });
+    root.querySelector("[data-cal-skip]")?.addEventListener("click", skipTest);
+    root.querySelector("[data-cal-record]")?.addEventListener("click", recordObservation);
     root.querySelector("[data-cal-undo]")?.addEventListener("click", undoObservation);
     root.querySelector("[data-cal-back]")?.addEventListener("click", undoObservation);
     root.querySelector("[data-cal-save]")?.addEventListener("click", async () => {
@@ -238,13 +438,13 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
       button.textContent = quick ? "Saving…" : "Fitting physics…";
       root.querySelector("[data-cal-back]").disabled = true;
       try {
-        if (!quick && observations.filter(entry => entry.outcome === "landed").length < 3) {
-          throw new Error("Record at least three measured landings before saving");
+        if (!quick && new Set(observations.filter(entry => entry.outcome === "landed" && !skips.some(skip => skip.batchId === entry.batchId)).map(entry => entry.batchId)).size < 3) {
+          throw new Error("Record a landing in at least three completed configurations before saving");
         }
         await new Promise(resolve => setTimeout(resolve, 32));
         const saved = quick
-          ? await service.saveQuickCheck(profile.id, observations)
-          : await service.save({ id: profile?.physicsModel ? profile.id : null, name: setup.name, mode, tableSetup: setup, observations, physicsParameters: planner.finish() });
+          ? await service.saveQuickCheck(profile.id, observations, { refine: root.querySelector("[data-cal-refine]")?.checked, skippedTests: skips, expected: profile })
+          : await service.save({ id: profile?.physicsModel ? profile.id : null, name: setup.name, mode, tableSetup: setup, observations, skippedTests: skips, physicsParameters: planner.finish() });
         dirty = false; dialog.close(); await onSaved?.(saved, quick);
       } catch (error) { button.disabled = false; button.textContent = quick ? "Save Quick Check" : "Save calibration"; root.querySelector("[role=alert]").textContent = error.message; }
       finally { saving = false; root.querySelector("[data-cal-back]").disabled = false; }
@@ -259,11 +459,28 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
       quick = Boolean(isQuick);
       planner = null; pending = null;
       shotState = "ready"; shotMessage = "";
-      dirty = false; observations = []; actual = null; outcome = "landed"; index = 0;
+      ++fireToken;
+      dirty = false; observations = []; skips = []; history = []; index = 0;
+      predictionVisible = false;
+      resetMeasurement();
+      batchId = createId("batch");
+      batchStart = 0;
       if (quick) {
         if (!profile) throw new Error("Save a calibration before running Quick Check");
         setup = { name: profile.name, ...clone(profile.tableSetup) };
-        mode = profile.mode; tests = profile.physicsModel ? STANDARD_CALIBRATION_PLAN : STANDARD_CALIBRATION_PLAN.slice(0, 3); stage = "observe";
+        mode = profile.mode;
+        tests = STANDARD_CALIBRATION_PLAN.slice(0, 3).map(test => ({ ...test, ball: createBall({ ...test.ball, bpm: 60 }) }));
+        if (profile.physicsModel) {
+          // Precompute all Quick Check settings against the same saved model.
+          const verification = new AdaptiveCalibrationPlan({ setup: CENTERED_SETUP, start: profile.physicsModel.parameters,
+            quick: true, serves: setup.serves !== false });
+          tests = [];
+          for (let candidate = verification.next(); candidate; candidate = verification.next()) {
+            tests.push({ id: "quick-" + candidate.step, name: candidate.label, kind: candidate.kind, ball: createBall({ ...candidate.ball, bpm: 60 }) });
+            verification.skipTask();
+          }
+        }
+        stage = "observe";
       } else {
         mode = profile?.mode ?? "standard";
         setup = { name: profile?.name ?? "Default calibration", robotPosition: "middle", ballNotes: profile?.tableSetup?.ballNotes ?? "", headOffset: 0 };

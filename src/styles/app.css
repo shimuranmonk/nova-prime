@@ -315,6 +315,12 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
 .calibration-shell:has(.calibration-progress) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .calibration-setup, .calibration-observation, .calibration-review { min-height: 0; padding: 18px; overflow-y: auto; }
 .calibration-setup { display: grid; align-content: start; gap: 15px; max-width: 850px; width: 100%; margin-inline: auto; }
+.calibration-method { min-inline-size: 0; margin: 0; padding: 4px 12px 8px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+.calibration-method legend { padding-inline: 5px; font-weight: 700; }
+.calibration-method-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
+.calibration-method label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.calibration-method input { margin: 0; }
+.calibration-method p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.35; }
 .calibration-intro, .calibration-safety, .calibration-ball-card, .calibration-suggestions { padding: 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
 .calibration-intro p, .calibration-safety span, .calibration-ball-card p { display: block; margin: 5px 0 0; color: var(--muted); font-size: .8rem; line-height: 1.5; }
 .calibration-safety { border-color: color-mix(in srgb, var(--dialog-warning) 35%, var(--line)); background: color-mix(in srgb, var(--dialog-warning) 12%, var(--surface)); color: var(--dialog-warning); }
@@ -615,6 +621,7 @@ dialog :is(.editor-level-actions, .step-actions) .danger-button {
   .calibration-card-actions, .calibration-card-actions .outline-button { width: 100%; }
   .calibration-setup, .calibration-observation, .calibration-review { padding: 12px; }
   .calibration-form-grid, .calibration-mode-grid, .calibration-observation { grid-template-columns: 1fr; }
+  .calibration-method-options { grid-template-columns: 1fr; }
   .calibration-notes { grid-column: auto; }
   .calibration-ball-card, .calibration-landing, .calibration-outcomes, .calibration-observation > .dialog-result { grid-column: 1; grid-row: auto; }
   .calibration-landing { order: 2; }
@@ -1857,4 +1864,57 @@ dialog input::file-selector-button { padding: 5px 9px; }
   }
   .tablet-custom-controls :is(.custom-toolbar, .pill-row) { margin: 0; }
   .tablet-custom-controls .pill { padding-inline: 10px; }
+}
+
+.manual-v2 .calibration-observation { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
+#calibration-dialog .editor-header { display: flex; }
+#calibration-dialog .editor-header h2 { text-align: left; }
+.manual-v2 .editor-header { padding-block: 7px; }
+.manual-v2 .editor-header p { display: block; margin: 3px 0 0; font-size: .78rem; }
+.manual-v2 .calibration-landing { order: 0; }
+.cal-table-label label { display: inline-flex; align-items: center; gap: 4px; }
+.cal-table-label input[type="checkbox"] { appearance: auto; width: 16px; min-width: 16px; height: 16px; min-height: 16px; padding: 0; margin: 0; }
+.manual-v2 .editor-footer { padding-block: 6px; }
+.manual-v2 .calibration-landing { position: relative; padding: 4px; }
+.manual-v2 .calibration-table { width: min(100%, 285px, 38dvh); border-width: 2px; overflow: visible; background: #188d94; }
+.cal-table-label { display: flex; justify-content: space-between; align-items: center; min-height: 22px; color: var(--muted); font-size: .72rem; }
+.calibration-zones, .cal-direct-quadrants { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); }
+.calibration-zones { position: absolute; inset: 0; }
+.calibration-zone { position: relative; border: 1px solid #ffffff55; }
+.calibration-zone:nth-child(8n + 4) { border-right-color: white; }
+.calibration-zone button, .cal-quadrant-overlay button { cursor: pointer; }
+.cal-zone-picker { width: 100%; height: 100%; padding: 0; color: white; background: transparent; border: 0; font-size: .72rem; font-weight: 800; }
+.cal-zone-picker:disabled { opacity: .85; }
+.cal-zone-number, .cal-direct-quadrants { display: none; }
+.cal-quadrant-overlay { position: absolute; z-index: 4; inset: 0; margin: auto; padding: 10px; width: min(100%, 285px); height: min(100%, 240px); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 4px 19px #0005; border-radius: 10px; }
+.cal-quadrant-overlay:not([hidden]) { display: grid; grid-template-rows: auto 1fr; gap: 6px; }
+.cal-quadrant-overlay > :first-child { display: flex; align-items: center; justify-content: space-between; }
+.cal-quadrant-overlay [data-cal-overlay-buttons] { display: grid; grid-template: repeat(2, 1fr) / repeat(2, 1fr); gap: 6px; }
+.cal-quadrant-overlay [data-cal-quadrant] { background: var(--teal-soft); color: var(--teal-dark); border: 1px solid var(--line); border-radius: 6px; }
+.manual-v2 .calibration-actual { width: 13px; height: 13px; border-width: 2px; }
+.manual-v2 .calibration-controls { min-width: 0; display: grid; align-content: start; gap: 6px; }
+.manual-v2 .calibration-ball-values { grid-template-columns: repeat(4,minmax(0,1fr)); margin: 0; }
+.manual-v2 .calibration-ball-values span { padding: 4px; text-align: center; }
+.manual-v2 .calibration-ball-values b { display: inline; }
+.manual-v2 .calibration-coordinate-grid { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 0; }
+.manual-v2 .calibration-coordinate-grid input { min-height: 36px; padding-block: 4px; font-size: 1rem; }
+.manual-v2 .calibration-outcomes { grid-area: auto; order: 0; padding: 0; border: 0; background: transparent; }
+.manual-v2 .calibration-outcomes > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; margin: 0; }
+.manual-v2 .calibration-outcomes button { padding: 4px; font-size: .76rem; }
+.manual-v2 [data-cal-edge][aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.cal-second { display: flex; align-items: center; gap: 8px; font-size: .8rem; }
+.cal-second select { width: auto; min-height: 34px; padding-block: 4px; }
+.manual-v2 .dialog-result { margin: 0; font-size: .72rem; }
+.calibration-batch-summary { margin: 0; font-size: .85rem; }
+@media (orientation: landscape) {
+  .manual-v2.calibration-tablet .calibration-observation { display: grid; grid-template: 1fr / minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px; }
+  .manual-v2.calibration-tablet .calibration-landing { grid-area: auto; order: 0; }
+  .manual-v2.calibration-tablet .calibration-table { width: min(100%, 490px, min(63dvh, calc(100dvh - 175px)) * 1.113); }
+}
+@media (orientation: landscape) and (min-width: 800px) and (min-height: 560px) {
+  .calibration-tablet .cal-zone-picker { display: none; }
+  .calibration-tablet .cal-zone-number { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: white; font-size: .72rem; font-weight: 800; }
+  .calibration-tablet .cal-direct-quadrants { display: grid; position: absolute; inset: 0; grid-template: repeat(2, 1fr) / repeat(2, 1fr); }
+  .cal-direct-quadrants button { min-width: 0; padding: 0; color: transparent; background: transparent; border: 1px dotted #ffffff40; font-size: .6rem; text-align: left; }
+  .cal-direct-quadrants button:is(:hover, :focus-visible) { color: white; background: #0005; }
 }

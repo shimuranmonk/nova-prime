@@ -106,7 +106,7 @@ export function summarizeQuickCheck(observations) {
   const suggestions = [];
   if (outcomes.net) suggestions.push("Raise height by about 5 points for balls that meet the net.");
   if (outcomes.long) suggestions.push("Lower height or speed slightly for balls that run long.");
-  if (outcomes.wide) suggestions.push("Reduce direction magnitude and recheck robot alignment.");
+  if (outcomes.wide || outcomes["wide-left"] || outcomes["wide-right"]) suggestions.push("Reduce direction magnitude and recheck robot alignment.");
   if (landed.length && meanErrorCm > 20) suggestions.push("Run a new Standard calibration before relying on placement previews.");
   if (!suggestions.length) suggestions.push(landed.length ? "Placement is consistent with the saved profile." : "No predicted and measured landings were available to compare.");
   const comparison = observations.some(entry => "baseline" in entry) ? compareQuickCheck(observations) : null;

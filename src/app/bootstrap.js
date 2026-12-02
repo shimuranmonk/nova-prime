@@ -155,6 +155,7 @@ const calibrationWizard = createCalibrationWizard({
   dialog: calibrationDialog,
   root: calibrationRoot,
   service: calibrationService,
+  isTabletMode: () => tabletModeSwitch.checked,
   onFire: (ball) => {
     if (!globalThis.NOVA_PRIME_CALIBRATION_FIRE) throw new Error("Calibration firing is unavailable in this build.");
     return globalThis.NOVA_PRIME_CALIBRATION_FIRE(ball);
@@ -162,7 +163,7 @@ const calibrationWizard = createCalibrationWizard({
   onStop: () => executeSessionCommand("stop"),
   onSaved: async (saved, quick) => {
     calibrationProfile = saved;
-    calibrationMessage = quick ? "Quick Check saved." : "Calibration saved and visual previews updated.";
+    calibrationMessage = quick ? (saved.quickCheck.refined ? "Quick Check saved and profile refined." : "Quick Check saved.") : "Calibration saved and visual previews updated.";
     if (["train", "calibration"].includes(activeRoute)) await render(activeRoute);
   },
 });
@@ -386,6 +387,7 @@ function calibrationSettingsCard() {
       <div class="section-heading"><div><h2 id="calibration-title">Calibration profile</h2><p>${profile ? `${escapeHtml(profile.name)} · ${profile.physicsModel ? "fit error " : "accuracy ±"}${profile.accuracy} cm` : "Not calibrated · guided setup ready"}</p></div></div>
       ${profile ? `<dl class="calibration-parameters"><div><dt>Method</dt><dd>${escapeHtml(profile.mode)}</dd></div><div><dt>Observations</dt><dd>${profile.observations.length}</dd></div><div><dt>${profile.physicsModel ? "Fit error" : "Accuracy"}</dt><dd>${profile.physicsModel ? "" : "±"}${profile.accuracy} cm</dd></div>${profile.scatterEstimate == null ? "" : `<div><dt>Scatter estimate</dt><dd>${profile.scatterEstimate} cm</dd></div>`}${quick ? `<div><dt>Quick Check</dt><dd>${quick.landedCount ? `${quick.meanErrorCm} cm mean error` : "No comparable landings"}</dd></div>` : ""}</dl>` : `<p class="calibration-guidance">Record observed landings to create a local profile. Connect your Nova S Pro to fire calibration shots.</p>`}
       <div class="calibration-settings-actions">${profile ? `<button class="outline-button" type="button" data-calibration-quick>Quick Check</button><button class="outline-button" type="button" data-calibration-open>Recalibrate</button><button class="outline-button" type="button" data-calibration-export>Export profile</button>` : `<button class="outline-button" type="button" data-calibration-open>Calibrate</button>`}<label class="outline-button calibration-import">Import profile<input data-calibration-import type="file" accept="application/json,.json"></label></div>
+      ${profile?.previousCalibration ? '<button class="outline-button" type="button" data-calibration-restore>Restore previous profile</button>' : ""}
       ${calibrationMessage ? `<p class="calibration-message" role="status">${escapeHtml(calibrationMessage)}</p>` : ""}
     </section>`;
 }
@@ -1414,6 +1416,14 @@ function bindRouteActions(route) {
   if (route === "calibration") {
     document.querySelectorAll("[data-calibration-open]").forEach((button) => button.addEventListener("click", () => calibrationWizard.open(calibrationProfile, false)));
     document.querySelectorAll("[data-calibration-quick]").forEach((button) => button.addEventListener("click", () => calibrationWizard.open(calibrationProfile, true)));
+    document.querySelector("[data-calibration-restore]")?.addEventListener("click", async () => {
+      if (!await confirmAction("Restore the profile saved before the most recent refinement?", { title: "Restore calibration", confirmLabel: "Restore" })) return;
+      try {
+        calibrationProfile = await calibrationService.restorePrevious(calibrationProfile.id);
+        calibrationMessage = "Previous calibration restored.";
+      } catch (error) { calibrationMessage = error.message; }
+      await render(activeRoute);
+    });
     document.querySelector("[data-calibration-export]")?.addEventListener("click", async () => downloadJson(await calibrationService.export(), `nova-prime-calibration-${new Date().toISOString().slice(0, 10)}.json`));
     document.querySelector("[data-calibration-import]")?.addEventListener("change", async (event) => {
       try {
