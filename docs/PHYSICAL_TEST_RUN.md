@@ -42,6 +42,12 @@ Pending on device are the tablet touch workflow, including independent swipes in
 
 With Tablet Mode enabled in landscape, check that setup uses the width of the display and that the larger grid on the right and the stacked controls on the left are visible without scrolling on the observation screen. Check direct quadrant taps, manual X/Y marker updates, and access to Fire and Save observation. Desktop Chrome passed at 960 × 600 and 1280 × 800. Physical tablet touch and supervised robot calibration remain pending.
 
+## Manual Calibration V2 robot positions
+
+Viewed from the receiving end, position 9 is Left, position 8 is Middle and position 7 is Right. Middle is centred and faces straight ahead. For Left and Right, the maintainer approved placing the robot 60 cm off centre, flush with the far end line, and aiming toward the midpoint of the receiving end line.
+
+For each placement, select the matching position and verify the supervised Fire and Save observation sequence for a complete three-ball batch. Confirm the selected profile is saved under that position and Quick Check opens against it. Compare the Middle profile and its editor predictions before and after storing the side profiles. Record device and browser, build or commit, physical offset and aim, observed shot counts and outcomes, profile selection and any discrepancy. The physical gate remains pending.
+
 ## Android status before adaptive Calibration
 
 The maintainer reports that the other features are functioning as designed, with a third test round pending. Earlier Android checks confirmed MSYNC attachment and the normal completion, Time, and Music timing fixes. The five-shot Calibration run produced two confirmed landings, two long shots, and one shot with a bounce on the robot half before reaching the player half. Adaptive Calibration and its Visual Editor predictions await physical testing. The complete physical release gate is NOT PASSED.

@@ -39,3 +39,17 @@ test("calibration defaults to manual and keeps automatic calibration unavailable
     await wizard.screenshot({ path: testInfo.outputPath("tablet-grid.png") });
   }
 });
+
+test("the wizard defaults to Middle and offers a deliberate side setup", async ({ page }) => {
+  await page.goto("/#calibration");
+  await page.getByRole("button", { name: "Calibrate", exact: true }).click();
+  const wizard = page.getByRole("dialog", { name: "Guided calibration" });
+  const position = wizard.getByLabel("Robot position");
+  await expect(position).toHaveValue("middle");
+  await position.selectOption("left");
+  await expect(wizard.getByText(/60 cm left of the centre line/)).toBeVisible();
+  await position.selectOption("right");
+  await wizard.getByRole("button", { name: /Start Standard/ }).click();
+  await expect(wizard.getByText(/60 cm right of the centre line/)).toBeVisible();
+  await expect(wizard.getByRole("button", { name: "Fire one ball" })).toBeEnabled();
+});

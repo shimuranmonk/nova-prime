@@ -1,6 +1,6 @@
 import { confirmAction } from "./themed-dialog.js";
 import { AdaptiveCalibrationPlan } from "../domain/calibration/adaptive-plan.js";
-import { CENTERED_SETUP } from "../domain/calibration/trainer-physics.js";
+import { CALIBRATION_SETUPS } from "../domain/calibration/trainer-physics.js";
 import { createBall } from "../domain/drills/schema.js";
 import { STANDARD_CALIBRATION_PLAN, summarizeQuickCheck } from "../domain/calibration/calculation.js";
 import { previewCalibratedBall } from "../domain/drills/preview.js";
@@ -35,6 +35,10 @@ function tableHtml(predicted, enabled) {
 function quadrantButtons(zone, enabled) {
   return Array.from({ length: 4 }, (_, index) => `<button type="button" data-cal-quadrant="${index + 1}" data-quadrant-zone="${zone}" aria-label="Zone ${zone}, quadrant ${index + 1}" ${enabled ? "" : "disabled"}>${index + 1}</button>`).join("");
 }
+
+const placementInstructions = position => position === "middle"
+  ? "Place the robot centered and flush with the end line, facing straight ahead with its head at 0°."
+  : "Viewed from your end, place the robot 60 cm " + position + " of the centre line, flush with the opposite end line. Aim toward the centre of your end line.";
 
 const outcomeLabels = {
   landed: "Landed", net: "Net", long: "Long", "wide-left": "Wide L", "wide-right": "Wide R", unseen: "Not seen",
@@ -138,10 +142,12 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
             </div>
           </div>
         </fieldset>
-        <section class="calibration-intro"><strong>Nova Prime will guide the measurements.</strong><p>Connect your Nova S Pro before opening calibration. Place it centered and flush with the end line, facing straight ahead with its head at 0°. Use that setup for training.</p></section>
+        <section class="calibration-intro"><strong>Nova Prime will guide the measurements.</strong><p>Connect your Nova S Pro before opening calibration. Match the robot position and aim to the setup below, and use the same setup for training.</p></section>
         <div class="calibration-form-grid">
           <label><span>Profile name</span><input data-cal-name maxlength="50" value="${escapeHtml(setup.name)}"></label>
           <label><span>Serve tests</span><select data-cal-serves><option value="include">Include serves</option><option value="skip">Skip serves</option></select></label>
+          <label><span>Robot position</span><select data-cal-position><option value="middle" selected>Middle</option><option value="left">Left</option><option value="right">Right</option></select></label>
+          <p data-cal-placement>${placementInstructions("middle")}</p>
           <label class="calibration-notes"><span>Ball notes</span><input data-cal-notes maxlength="160" value="${escapeHtml(setup.ballNotes)}" placeholder="Brand, material, size, condition"></label>
         </div>
         <aside class="calibration-safety"><strong>Before starting</strong><span>Clear the table area, keep the physical power control reachable, and stop immediately if ball delivery is unexpected.</span></aside>
@@ -175,6 +181,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
           </div>
         </section>
         <section class="calibration-controls">
+          ${setup.robotPosition === "middle" ? "" : `<p class="calibration-batch-summary">${placementInstructions(setup.robotPosition)}</p>`}
           <div class="calibration-ball-values"><span><b>${ball.speed}</b> Speed</span><span><b>${ball.spin}</b> ${ball.type === "back" ? "Backspin" : ball.spin ? "Topspin" : "Spin"}</span><span><b>${ball.height}</b> Height</span><span><b>${ball.drop}</b> Drop</span></div>
           <div class="calibration-coordinate-grid"><label><span>X from centre (cm)</span><input data-cal-x ${disabled} type="number" inputmode="decimal" min="-76.25" max="76.25" step="any" value="${actual?.xCm ?? ""}"></label><label><span>Y from end line (cm)</span><input data-cal-y ${disabled} ${edge ? "readonly" : ""} type="number" inputmode="decimal" min="0" max="137" step="any" value="${edge ? 0 : actual?.yCm ?? ""}"></label></div>
           <div class="calibration-outcomes"><div>${Object.entries(outcomeLabels).map(([value, label]) => `<button type="button" data-cal-outcome="${value}" ${disabled}>${label}</button>`).join("")}
@@ -209,7 +216,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
       <header class="editor-header"><div><span class="eyebrow">${quick ? "QUICK CHECK COMPLETE" : "CALIBRATION REVIEW"}</span><h2>${quick ? (summary.landedCount ? `${summary.meanErrorCm} cm mean error` : "No comparable landings") : "Save this profile"}</h2><p>${landed} of ${observations.length} observations landed</p></div><button class="icon-button" type="button" data-cal-close aria-label="Close calibration">×</button></header>
       <main class="calibration-review">
         <div class="calibration-review-grid">${observations.map((entry, entryIndex) => `<article><span>${entryIndex + 1}</span><div><strong>${escapeHtml(entry.label)}</strong><small>${entry.outcome === "landed" && Number.isFinite(entry.predicted?.xCm) ? `${Math.round(Math.hypot(entry.actual.xCm - entry.predicted.xCm, entry.actual.yCm - entry.predicted.yCm))} cm from prediction` : entry.outcome}</small></div></article>`).join("")}</div>
-        ${quick ? `<section class="calibration-suggestions"><h3>Quick Check guidance</h3>${summary.comparison ? `<p>${summary.comparison.paired} paired landings of ${summary.comparison.measured} measured${summary.comparison.paired ? ` · mean error ${summary.comparison.baselineMeanCm} cm baseline, ${summary.comparison.calibratedMeanCm} cm calibrated` : ""}.</p><p>Baseline predicted a miss on ${summary.comparison.baselineMisses} measured landings. Calibrated physics predicted a miss on ${summary.comparison.calibratedMisses}.</p>` : ""}${summary.suggestions.map((item) => `<p>${escapeHtml(item)}</p>`).join("")}</section>` : `<section class="calibration-intro"><strong>What saving changes</strong><p>The fitted physics will update the Visual Editor landing marker and target placement for this centered setup. Run Quick Check afterward with fresh shots.</p></section>`}
+        ${quick ? `<section class="calibration-suggestions"><h3>Quick Check guidance</h3>${summary.comparison ? `<p>${summary.comparison.paired} paired landings of ${summary.comparison.measured} measured${summary.comparison.paired ? ` · mean error ${summary.comparison.baselineMeanCm} cm baseline, ${summary.comparison.calibratedMeanCm} cm calibrated` : ""}.</p><p>Baseline predicted a miss on ${summary.comparison.baselineMisses} measured landings. Calibrated physics predicted a miss on ${summary.comparison.calibratedMisses}.</p>` : ""}${summary.suggestions.map((item) => `<p>${escapeHtml(item)}</p>`).join("")}</section>` : `<section class="calibration-intro"><strong>What saving changes</strong><p>The fitted physics will update the Visual Editor landing marker and target placement for this robot position. Run Quick Check afterward with fresh shots.</p></section>`}
         ${[...batches.values()].filter(group => group.length === BATCH_SIZE).map(group => {
           const { dispersionCm, counts } = summarizeBatch(group.map(asResult));
           return `<p class="calibration-batch-summary"><strong>${escapeHtml(group[0].label)}</strong> · ${Object.entries(counts).map(([result, count]) => `${count} ${{ ok: "landed", "side-left": "wide L", "side-right": "wide R", unseen: "not seen" }[result] ?? result}`).join(", ")}${dispersionCm === null ? "" : ` · RMS spread ${dispersionCm.toFixed(1)} cm`}</p>`;
@@ -350,14 +357,29 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
   function bind() {
     root.querySelector("[data-cal-close]")?.addEventListener("click", requestClose);
     root.querySelector("[data-cal-cancel]")?.addEventListener("click", requestClose);
-    root.querySelectorAll("[data-cal-mode]").forEach((button) => button.addEventListener("click", () => {
-      mode = button.dataset.calMode;
-      setup.name = root.querySelector("[data-cal-name]").value;
-      const serves = root.querySelector("[data-cal-serves]").value === "include";
-      setup.ballNotes = root.querySelector("[data-cal-notes]").value;
-      setup.serves = serves;
-      planner = new AdaptiveCalibrationPlan({ setup: CENTERED_SETUP, serves, cover: mode === "complete" ? 15 : 0 });
-      beginBatch();
+    root.querySelector("[data-cal-position]")?.addEventListener("change", event => {
+      const position = event.currentTarget.value;
+      root.querySelector("[data-cal-placement]").textContent = placementInstructions(position);
+    });
+    root.querySelectorAll("[data-cal-mode]").forEach((button) => button.addEventListener("click", async () => {
+      if (saving) return;
+      saving = true;
+      try {
+        mode = button.dataset.calMode;
+        setup.name = root.querySelector("[data-cal-name]").value;
+        const serves = root.querySelector("[data-cal-serves]").value === "include";
+        setup.ballNotes = root.querySelector("[data-cal-notes]").value;
+        setup.serves = serves;
+        setup.robotPosition = root.querySelector("[data-cal-position]").value;
+        if (profile?.tableSetup.robotPosition !== setup.robotPosition) {
+          profile = await service.active(setup.robotPosition);
+        }
+        planner = new AdaptiveCalibrationPlan({ setup: CALIBRATION_SETUPS[setup.robotPosition], serves,
+          cover: mode === "complete" ? 15 : 0 });
+        beginBatch();
+      } catch (error) {
+        root.querySelector("[data-cal-placement]").textContent = error.message;
+      } finally { saving = false; }
     }));
     root.querySelector("[data-cal-fire]")?.addEventListener("click", fireShot);
     root.querySelector("[data-cal-stop]")?.addEventListener("click", stopShot);
@@ -472,7 +494,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
         tests = STANDARD_CALIBRATION_PLAN.slice(0, 3).map(test => ({ ...test, ball: createBall({ ...test.ball, bpm: 60 }) }));
         if (profile.physicsModel) {
           // Precompute all Quick Check settings against the same saved model.
-          const verification = new AdaptiveCalibrationPlan({ setup: CENTERED_SETUP, start: profile.physicsModel.parameters,
+          const verification = new AdaptiveCalibrationPlan({ setup: CALIBRATION_SETUPS[setup.robotPosition], start: profile.physicsModel.parameters,
             quick: true, serves: setup.serves !== false });
           tests = [];
           for (let candidate = verification.next(); candidate; candidate = verification.next()) {

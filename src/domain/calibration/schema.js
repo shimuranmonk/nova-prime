@@ -1,5 +1,5 @@
 import { BATCH_SIZE, gridForLanding } from "./manual-grid.js";
-import { BOUNDS } from "./trainer-physics.js";
+import { BOUNDS, CALIBRATION_SETUPS } from "./trainer-physics.js";
 import { createId } from "../shared/id.js";
 import { issue, validationResult } from "../shared/errors.js";
 
@@ -47,10 +47,13 @@ export function validateCalibrationProfile(profile) {
   }
   if (profile.physicsModel != null) {
     const { kind, parameters } = profile.physicsModel;
-    if (kind !== "trainer-v1" || profile.tableSetup?.robotPosition !== "middle" ||
+    const position = profile.tableSetup?.robotPosition;
+    const supported = kind === "trainer-v1" ? position === "middle" :
+      kind === "trainer-side-v1" && ["left", "right"].includes(position);
+    if (!supported || !Object.hasOwn(CALIBRATION_SETUPS, position) ||
         profile.tableSetup.headOffset !== 0 || Object.entries(BOUNDS).some(([key, [min, max]]) =>
           !Number.isFinite(parameters?.[key]) || parameters[key] < min || parameters[key] > max)) {
-      issues.push(issue("CALIBRATION_PHYSICS", "Invalid centered Trainer physics profile", "physicsModel"));
+      issues.push(issue("CALIBRATION_PHYSICS", "Invalid Trainer physics profile", "physicsModel"));
     }
   }
   if (!Array.isArray(profile.observations)) issues.push(issue("CALIBRATION_OBSERVATIONS", "Observations must be an array", "observations"));
