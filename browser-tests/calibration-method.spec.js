@@ -20,6 +20,22 @@ test("calibration defaults to manual and keeps automatic calibration unavailable
   await expect(manual).toBeChecked();
   await expect(auto).not.toBeChecked();
   await expect(wizard.getByRole("button", { name: /Start Complete/ })).toBeEnabled();
+  const tablet = testInfo.project.name === "tablet";
+  if (tablet) {
+    const setup = wizard.locator(".calibration-setup");
+    const width = await setup.evaluate(el => el.querySelector(".calibration-method").offsetWidth / el.clientWidth);
+    expect(width).toBeGreaterThan(.95);
+    await wizard.screenshot({ path: testInfo.outputPath("tablet-setup.png") });
+  }
   await wizard.getByRole("button", { name: /Start Standard/ }).click();
   await expect(wizard.getByText("STANDARD CALIBRATION", { exact: true })).toBeVisible();
+  if (tablet) {
+    const layout = await wizard.locator(".calibration-observation").evaluate(el => ({
+      width: el.querySelector(".calibration-table").offsetWidth,
+      scroll: el.scrollHeight - el.clientHeight,
+    }));
+    expect(layout.width).toBeGreaterThan(570);
+    expect(layout.scroll).toBeLessThanOrEqual(1);
+    await wizard.screenshot({ path: testInfo.outputPath("tablet-grid.png") });
+  }
 });

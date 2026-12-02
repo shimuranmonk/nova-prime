@@ -45,7 +45,7 @@ test("three supervised shots, two-way coordinates, skip and undo", async ({ page
   }));
   expect(layout.scroll).toBeLessThanOrEqual(1);
   if (tablet) {
-    expect(layout.table).toBeLessThan(layout.controls);
+    expect(layout.controls).toBeLessThan(layout.table);
     await wizard.locator(".cal-direct-quadrants").getByRole("button", { name: "Zone 1, quadrant 1", exact: true }).click();
   } else {
     await wizard.getByRole("button", { name: "Zone 1", exact: true }).click();

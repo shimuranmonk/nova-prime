@@ -38,6 +38,10 @@ Device, browser and individual Android test cases were not supplied. Record phys
 
 Pending on device are the tablet touch workflow, including independent swipes in each three-row Training Mode list, keyboard-style remote check, adaptive Calibration, and physical MSYNC controls and timing. Historical device results below apply to the builds named in their entries.
 
+## Manual Calibration V2 tablet layout check
+
+With Tablet Mode enabled in landscape, check that setup uses the width of the display and that the larger grid on the right and the stacked controls on the left are visible without scrolling on the observation screen. Check direct quadrant taps, manual X/Y marker updates, and access to Fire and Save observation. Desktop Chrome passed at 960 × 600 and 1280 × 800. Physical tablet touch and supervised robot calibration remain pending.
+
 ## Android status before adaptive Calibration
 
 The maintainer reports that the other features are functioning as designed, with a third test round pending. Earlier Android checks confirmed MSYNC attachment and the normal completion, Time, and Music timing fixes. The five-shot Calibration run produced two confirmed landings, two long shots, and one shot with a bounce on the robot half before reaching the player half. Adaptive Calibration and its Visual Editor predictions await physical testing. The complete physical release gate is NOT PASSED.

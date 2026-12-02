@@ -1906,10 +1906,44 @@ dialog input::file-selector-button { padding: 5px 9px; }
 .cal-second select { width: auto; min-height: 34px; padding-block: 4px; }
 .manual-v2 .dialog-result { margin: 0; font-size: .72rem; }
 .calibration-batch-summary { margin: 0; font-size: .85rem; }
-@media (orientation: landscape) {
-  .manual-v2.calibration-tablet .calibration-observation { display: grid; grid-template: 1fr / minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px; }
-  .manual-v2.calibration-tablet .calibration-landing { grid-area: auto; order: 0; }
-  .manual-v2.calibration-tablet .calibration-table { width: min(100%, 490px, min(63dvh, calc(100dvh - 175px)) * 1.113); }
+@media (orientation: landscape) and (min-width: 700px) {
+  #calibration-dialog:has(.calibration-tablet) { width: calc(100vw - 16px); }
+  .calibration-tablet .calibration-setup { max-width: none; padding: 12px; gap: 10px; }
+  .calibration-tablet .calibration-method input[type="radio"] {
+    appearance: auto;
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    min-height: 20px;
+    padding: 0;
+  }
+  .calibration-tablet .calibration-method-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calibration-tablet .calibration-intro, .calibration-tablet .calibration-safety { padding: 10px; }
+  .calibration-tablet .calibration-mode-grid button { min-height: 68px; }
+  .manual-v2.calibration-tablet .calibration-observation {
+    container-type: size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+  .manual-v2.calibration-tablet .calibration-controls { grid-row: 1; grid-column: 1; gap: 8px; }
+  .manual-v2.calibration-tablet .calibration-landing {
+    grid-row: 1;
+    grid-column: 2;
+    width: min(70cqw, max(52cqw, 100cqw - 370px), (100cqh - 44px) * 1.113 + 10px);
+  }
+  .manual-v2.calibration-tablet .calibration-table { width: 100%; }
+  .manual-v2.calibration-tablet .calibration-ball-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .manual-v2.calibration-tablet .calibration-ball-values span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    text-align: left;
+  }
+  .manual-v2.calibration-tablet .calibration-outcomes > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (orientation: landscape) and (min-width: 800px) and (min-height: 560px) {
   .calibration-tablet .cal-zone-picker { display: none; }

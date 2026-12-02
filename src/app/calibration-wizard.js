@@ -125,7 +125,7 @@ export function createCalibrationWizard({ dialog, root, service, onFire, onStop,
   }
 
   function renderSetup() {
-    root.innerHTML = `<div class="calibration-shell">
+    root.innerHTML = `<div class="calibration-shell ${isTabletMode() ? "calibration-tablet" : ""}">
       <header class="editor-header"><div><span class="eyebrow">GUIDED CALIBRATION</span><h2>Set up the table</h2><p>One ball per tap</p></div><button class="icon-button" type="button" data-cal-close aria-label="Close calibration">×</button></header>
       <main class="calibration-setup">
         <fieldset class="calibration-method">
