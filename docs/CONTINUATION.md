@@ -4,7 +4,7 @@
 
 - The isolated branch feature/manual-calibration-v2 starts from GitHub main at 2222a0a. It carries over the Manual/Auto selector from 7b0e4e6. The camera experiments and local edits stay in the vision checkout.
 - Standard, Complete and Quick Check require a separate Fire and Save observation for each of three balls at a fixed configuration. The planner moves after a complete batch or an explicit objective skip. A failed Stop blocks firing until Stop is verified.
-- The phone uses a numbered zone and enlarged quadrant picker. Tablet Mode in landscape shows the table beside the controls, with direct quadrant selection at usable sizes. The original profile format reads unchanged. Quick Check verifies by default and offers model refinement with a recoverable previous profile.
+- The phone uses a numbered zone and enlarged quadrant picker. Landscape Tablet Mode uses a wider setup dialog and a height-fitted grid on the right. Shot parameters sit in two rows on the left, above the landing controls. The tabletop supports direct quadrant selection at usable sizes. The original profile format reads unchanged. Quick Check verifies by default and offers model refinement with a recoverable previous profile.
 - Verification used simulated browser shots. Calibration and MSYNC physical checks are pending. See the [Manual Calibration V2 handover](HANDOVER.md#manual-calibration-v2) for coordinates, fit policy and test details.
 
 ## Current checkpoint · Tablet placement readout
