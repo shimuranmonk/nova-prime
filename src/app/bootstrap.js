@@ -62,6 +62,7 @@ let builtinPreferences = {};
 let builtinProgramEdits = {};
 let customCache = [];
 let calibrationProfile = null;
+let calibrationPosition = "middle";
 let calibrationMessage = "";
 let musicMessage = "";
 let trackCache = [];
@@ -131,7 +132,7 @@ const drillEditor = createDrillEditor({
   dialog: editorDialog,
   root: editorRoot,
   service: customDrillService,
-  getCalibration: () => calibrationService.active(),
+  getCalibration: (position) => calibrationService.active(position),
   saveBuiltin: (drill, changes) => builtinPreferencesService.saveProgram(drill, changes),
   getCustomGroup: () => uiState.group,
   onExport: downloadCustomDrill,
@@ -163,6 +164,7 @@ const calibrationWizard = createCalibrationWizard({
   onStop: () => executeSessionCommand("stop"),
   onSaved: async (saved, quick) => {
     calibrationProfile = saved;
+    calibrationPosition = saved.tableSetup.robotPosition;
     calibrationMessage = quick ? (saved.quickCheck.refined ? "Quick Check saved and profile refined." : "Quick Check saved.") : "Calibration saved and visual previews updated.";
     if (["train", "calibration"].includes(activeRoute)) await render(activeRoute);
   },
@@ -177,7 +179,7 @@ async function refreshBuiltinPreferences() {
 }
 
 async function refreshCalibrationProfile() {
-  calibrationProfile = await calibrationService.active();
+  calibrationProfile = await calibrationService.active(calibrationPosition);
 }
 
 async function refreshMusicCache() {
@@ -386,6 +388,9 @@ function calibrationSettingsCard() {
     <section class="app-card calibration-settings-card" aria-labelledby="calibration-title">
       <div class="section-heading"><div><h2 id="calibration-title">Calibration profile</h2><p>${profile ? `${escapeHtml(profile.name)} · ${profile.physicsModel ? "fit error " : "accuracy ±"}${profile.accuracy} cm` : "Not calibrated · guided setup ready"}</p></div></div>
       ${profile ? `<dl class="calibration-parameters"><div><dt>Method</dt><dd>${escapeHtml(profile.mode)}</dd></div><div><dt>Observations</dt><dd>${profile.observations.length}</dd></div><div><dt>${profile.physicsModel ? "Fit error" : "Accuracy"}</dt><dd>${profile.physicsModel ? "" : "±"}${profile.accuracy} cm</dd></div>${profile.scatterEstimate == null ? "" : `<div><dt>Scatter estimate</dt><dd>${profile.scatterEstimate} cm</dd></div>`}${quick ? `<div><dt>Quick Check</dt><dd>${quick.landedCount ? `${quick.meanErrorCm} cm mean error` : "No comparable landings"}</dd></div>` : ""}</dl>` : `<p class="calibration-guidance">Record observed landings to create a local profile. Connect your Nova S Pro to fire calibration shots.</p>`}
+      <label>Profile position <select data-calibration-position>
+        ${["middle", "left", "right"].map(position => `<option value="${position}" ${position === calibrationPosition ? "selected" : ""}>${position[0].toUpperCase() + position.slice(1)}</option>`).join("")}
+      </select></label>
       <div class="calibration-settings-actions">${profile ? `<button class="outline-button" type="button" data-calibration-quick>Quick Check</button><button class="outline-button" type="button" data-calibration-open>Recalibrate</button><button class="outline-button" type="button" data-calibration-export>Export profile</button>` : `<button class="outline-button" type="button" data-calibration-open>Calibrate</button>`}<label class="outline-button calibration-import">Import profile<input data-calibration-import type="file" accept="application/json,.json"></label></div>
       ${profile?.previousCalibration ? '<button class="outline-button" type="button" data-calibration-restore>Restore previous profile</button>' : ""}
       ${calibrationMessage ? `<p class="calibration-message" role="status">${escapeHtml(calibrationMessage)}</p>` : ""}
@@ -1414,6 +1419,12 @@ function bindRouteActions(route) {
   }
 
   if (route === "calibration") {
+    document.querySelector("[data-calibration-position]")?.addEventListener("change", async (event) => {
+      calibrationPosition = event.target.value;
+      await refreshCalibrationProfile();
+      calibrationMessage = "";
+      await render("calibration");
+    });
     document.querySelectorAll("[data-calibration-open]").forEach((button) => button.addEventListener("click", () => calibrationWizard.open(calibrationProfile, false)));
     document.querySelectorAll("[data-calibration-quick]").forEach((button) => button.addEventListener("click", () => calibrationWizard.open(calibrationProfile, true)));
     document.querySelector("[data-calibration-restore]")?.addEventListener("click", async () => {
@@ -1429,7 +1440,7 @@ function bindRouteActions(route) {
       try {
         const file = event.target.files?.[0]; if (!file) return;
         const result = await calibrationService.import(JSON.parse(await file.text()));
-        calibrationProfile = result.profiles[0] ?? null;
+        await refreshCalibrationProfile();
         calibrationMessage = `Imported ${result.imported} calibration profile${result.imported === 1 ? "" : "s"}.`;
       } catch (error) { calibrationMessage = `Import blocked: ${error.message}`; }
       await render("calibration");

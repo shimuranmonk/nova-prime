@@ -316,3 +316,11 @@ export function landingError(params, shots, setup2) {
 }
 
 export const CENTERED_SETUP = Object.freeze({ dist: 10, side: 0, head: 0 });
+
+const SIDE_DISTANCE_CM = 60;
+const SIDE_ANGLE = Math.atan2(SIDE_DISTANCE_CM, 274 - CENTERED_SETUP.dist) * 180 / Math.PI;
+export const CALIBRATION_SETUPS = Object.freeze({
+  middle: CENTERED_SETUP,
+  left: Object.freeze({ ...CENTERED_SETUP, side: -SIDE_DISTANCE_CM, head: SIDE_ANGLE }),
+  right: Object.freeze({ ...CENTERED_SETUP, side: SIDE_DISTANCE_CM, head: -SIDE_ANGLE }),
+});

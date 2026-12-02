@@ -1,6 +1,6 @@
 // Adapted from Nova Trainer's uncalibrated physics preview by nova_fan.
 // This is a visual estimate only; live execution remains disabled.
-import { CENTERED_SETUP, simulate } from "../calibration/trainer-physics.js";
+import { CALIBRATION_SETUPS, CENTERED_SETUP, simulate } from "../calibration/trainer-physics.js";
 import { spinLimitForSpeed } from "./schema.js";
 
 export const TABLE_DIMENSIONS = Object.freeze({ lengthCm: 274, widthCm: 152.5 });
@@ -193,11 +193,15 @@ export function applyCalibration(result, profile, ball = null) {
 }
 
 export function previewCalibratedBall(ball, robotPosition, profile) {
-  if (profile?.physicsModel?.kind !== "trainer-v1") {
+  const kind = profile?.physicsModel?.kind;
+  if (kind !== "trainer-v1" && kind !== "trainer-side-v1") {
     return applyCalibration(previewBall(ball, robotPosition), profile, ball);
   }
-  if (robotPosition !== "middle") return previewBall(ball, robotPosition);
-  const result = simulate(ball, profile.physicsModel.parameters, CENTERED_SETUP);
+  const setup = kind === "trainer-v1"
+    ? (robotPosition === "middle" ? CENTERED_SETUP : null)
+    : (robotPosition === profile.tableSetup.robotPosition ? CALIBRATION_SETUPS[robotPosition] : null);
+  if (!setup) return previewBall(ball, robotPosition);
+  const result = simulate(ball, profile.physicsModel.parameters, setup);
   return Object.freeze({
     ok: result.ok,
     outcome: result.net ? "net" : result.out === "side" ? "wide" : result.out ?? (result.secondOnTable ? "short" : "in"),

@@ -1,5 +1,5 @@
 import { fitObservations } from "../../domain/calibration/manual-grid.js";
-import { CENTERED_SETUP, fitParams, landingError } from "../../domain/calibration/trainer-physics.js";
+import { CALIBRATION_SETUPS, fitParams, landingError } from "../../domain/calibration/trainer-physics.js";
 import { calculateCalibration, summarizeQuickCheck } from "../../domain/calibration/calculation.js";
 import { CALIBRATION_SCHEMA_VERSION, createCalibrationProfile, validateCalibrationProfile } from "../../domain/calibration/schema.js";
 import { createId } from "../../domain/shared/id.js";
@@ -19,16 +19,21 @@ export class CalibrationService {
     return (await this.store.getAll("calibrations")).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   }
 
-  async active() {
-    return (await this.list()).find((profile) => profile.status === "complete") ?? null;
+  async active(position = "middle") {
+    return (await this.list()).find((profile) => profile.status === "complete" && profile.tableSetup.robotPosition === position) ?? null;
   }
 
   async save({ id = null, name, mode, tableSetup, observations, physicsParameters = null, skippedTests = [] }) {
     const derived = physicsParameters ? null : calculateCalibration(observations);
     const landed = physicsParameters ? fitObservations(observations).filter(entry => entry.result === "ok") : [];
     if (physicsParameters && landed.length < 3) throw new Error("Record at least three measured landings before saving");
-    const fit = physicsParameters ? landingError(physicsParameters, landed, CENTERED_SETUP) : null;
+    const physicsSetup = CALIBRATION_SETUPS[tableSetup.robotPosition];
+    if (physicsParameters && !physicsSetup) throw new Error("Unsupported robot position");
+    const fit = physicsParameters ? landingError(physicsParameters, landed, physicsSetup) : null;
     const previous = id ? await this.store.get("calibrations", id) : null;
+    if (previous && previous.tableSetup.robotPosition !== tableSetup.robotPosition) {
+      throw new Error("A calibration cannot replace a profile for another robot position.");
+    }
     const timestamp = this.now();
     const profile = createCalibrationProfile({
       schemaVersion: CALIBRATION_SCHEMA_VERSION,
@@ -38,7 +43,7 @@ export class CalibrationService {
       status: "complete",
       tableSetup: { standardTable: true, robotPosition: tableSetup.robotPosition, headOffset: Number(tableSetup.headOffset) || 0, ballNotes: String(tableSetup.ballNotes || "").trim().slice(0, 160), ...(typeof tableSetup.serves === "boolean" ? { serves: tableSetup.serves } : {}) },
       ...(derived ? { modelParameters: derived.modelParameters } : {
-        physicsModel: { kind: "trainer-v1", parameters: clone(physicsParameters) },
+        physicsModel: { kind: tableSetup.robotPosition === "middle" ? "trainer-v1" : "trainer-side-v1", parameters: clone(physicsParameters) },
       }),
       observations: clone(observations),
       skippedTests: clone(skippedTests),
@@ -66,12 +71,13 @@ export class CalibrationService {
         throw new Error("Refinement requires a physics profile and measured landings in the original calibration and a complete Quick Check batch.");
       }
       const shots = earlier.concat(fresh);
-      const fit = fitParams(shots, CENTERED_SETUP, start, 30, undefined, start);
+      const physicsSetup = CALIBRATION_SETUPS[profile.tableSetup.robotPosition];
+      const fit = fitParams(shots, physicsSetup, start, 30, undefined, start);
       const { previousCalibration, ...backup } = profile;
       updated.previousCalibration = clone(backup);
       updated.physicsModel = { ...profile.physicsModel, parameters: fit.params };
       updated.observations = clone(profile.observations.concat(observations));
-      updated.accuracy = Math.min(200, Math.round(landingError(fit.params, shots, CENTERED_SETUP).meanErrorCm));
+      updated.accuracy = Math.min(200, Math.round(landingError(fit.params, shots, physicsSetup).meanErrorCm));
     }
     await this.#replaceCurrent(profile, updated);
     return updated;

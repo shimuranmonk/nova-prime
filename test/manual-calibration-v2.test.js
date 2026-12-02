@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { AdaptiveCalibrationPlan } from "../src/domain/calibration/adaptive-plan.js";
 import { fitObservations, gridForLanding, quadrantCenter, summarizeBatch } from "../src/domain/calibration/manual-grid.js";
-import { CENTERED_SETUP, PRIOR, objective, simulate } from "../src/domain/calibration/trainer-physics.js";
+import { CALIBRATION_SETUPS, CENTERED_SETUP, PRIOR, objective, simulate } from "../src/domain/calibration/trainer-physics.js";
 import { createCalibrationProfile, validateCalibrationProfile } from "../src/domain/calibration/schema.js";
 import { CalibrationService } from "../src/application/calibration/calibration-service.js";
 import { MemoryStore } from "../src/infrastructure/storage/memory-store.js";
@@ -110,4 +110,30 @@ test("Quick Check verifies by default, refines on opt-in and restores an exporta
   assert.deepEqual(restored.observations, profile.observations);
   assert.equal(restored.quickCheck.refined, false);
   assert.equal(restored.previousCalibration, undefined);
+});
+
+test("side fits stay separate and never replace or affect a Middle calibration", async () => {
+  const { previewBall, previewCalibratedBall } = await import("../src/domain/drills/preview.js");
+  const service = new CalibrationService(new MemoryStore());
+  const save = (robotPosition, id = null) => service.save({
+    id, name: robotPosition, mode: "standard", tableSetup: { robotPosition, headOffset: 0 },
+    physicsParameters: PRIOR, observations: batch,
+  });
+  const middle = await save("middle");
+  const expected = previewCalibratedBall(legacy.ball, "middle", middle);
+  const left = await save("left");
+  const right = await save("right");
+  assert.equal(CALIBRATION_SETUPS.middle, CENTERED_SETUP);
+  assert.equal(middle.physicsModel.kind, "trainer-v1");
+  assert.equal(left.physicsModel.kind, "trainer-side-v1");
+  assert.equal(right.physicsModel.kind, "trainer-side-v1");
+  for (const [position, profile] of [["left", left], ["right", right]]) {
+    assert.deepEqual(await service.active(position), profile);
+    assert.equal(previewCalibratedBall(legacy.ball, position, profile).xCm,
+      simulate(legacy.ball, PRIOR, CALIBRATION_SETUPS[position]).x);
+    assert.deepEqual(previewCalibratedBall(legacy.ball, "middle", profile), previewBall(legacy.ball, "middle"));
+  }
+  await assert.rejects(save("left", middle.id), /another robot position/);
+  assert.deepEqual(await service.active(), middle);
+  assert.deepEqual(previewCalibratedBall(legacy.ball, "middle", await service.active()), expected);
 });

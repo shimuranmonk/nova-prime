@@ -154,7 +154,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   let editorTab = "placement";
   let tabletMode = false;
   let showPlacementGrid = false;
-  let calibration = null;
+  let calibrationProfiles = {};
   let requestedPositions = new WeakMap();
   const aimFits = new WeakMap();
   function renderAimFit(ball) {
@@ -180,8 +180,8 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   let editedOrders;
   const editingBuiltin = () => stored?.source === "builtin";
   const editableSavedDrill = () => !!stored && !editingBuiltin();
-  const placementProfile = () => calibration?.physicsModel && draft.robotPosition !== "middle" ? null : calibration;
-  const ballPreview = (ball) => previewCalibratedBall(ball, draft.robotPosition, calibration);
+  const placementProfile = () => calibrationProfiles[draft.robotPosition];
+  const ballPreview = (ball) => previewCalibratedBall(ball, draft.robotPosition, placementProfile());
 
   const currentProgram = () => draft?.programs?.[level] ?? null;
   const currentStep = () => currentProgram()?.steps.find((step) => step.id === activeStepId) ?? currentProgram()?.steps[0] ?? null;
@@ -249,7 +249,7 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
 
   function renderRobotPositions() {
     return `<div class="placement-tool-group robot-position-tools ${tabletMode ? "tablet-robot-tools" : ""}" role="group" aria-label="Robot position">
-          ${["left", "middle", "right"].map((position) => `<button type="button" class="editor-icon-action" data-robot-position="${position}" aria-pressed="${draft.robotPosition === position}" aria-label="Robot position: ${position}" title="${position === "middle" ? "Robot position: middle" : "Side position unavailable until calibrated"}" ${position === "middle" ? "" : "disabled"}>${positionIcon(position)}</button>`).join("")}
+          ${["left", "middle", "right"].map((position) => `<button type="button" class="editor-icon-action" data-robot-position="${position}" aria-pressed="${draft.robotPosition === position}" aria-label="Robot position: ${position}" title="${position === "middle" || calibrationProfiles[position]?.physicsModel?.kind === "trainer-side-v1" ? "Robot position: " + position : "Side position unavailable until calibrated"}" ${position === "middle" || calibrationProfiles[position]?.physicsModel?.kind === "trainer-side-v1" ? "" : "disabled"}>${positionIcon(position)}</button>`).join("")}
         </div>
     `;
   }
@@ -1149,11 +1149,14 @@ export function createDrillEditor({ dialog, root, service, getCalibration = asyn
   dialog.addEventListener("cancel", (event) => { event.preventDefault(); requestClose(); });
 
   async function openDraft(programDraft, savedDrill, initialLevel, randomByLevel = {}) {
-    const profile = await getCalibration();
+    const positions = ["middle", "left", "right"];
+    const profiles = await Promise.all(positions.map(position => getCalibration(position)));
+    calibrationProfiles = Object.fromEntries(positions.map((position, index) => [
+      position, profiles[index]?.tableSetup?.robotPosition === position || position === "middle" ? profiles[index] : null,
+    ]));
     tabletMode = isTabletMode();
     stored = savedDrill;
     draft = programDraft;
-    calibration = profile;
     level = initialLevel;
     builtinOrders = randomByLevel;
     editedOrders = {};
