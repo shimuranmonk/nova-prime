@@ -1,4 +1,5 @@
-import { CENTERED_SETUP, landingError } from "../../domain/calibration/trainer-physics.js";
+import { fitObservations } from "../../domain/calibration/manual-grid.js";
+import { CENTERED_SETUP, fitParams, landingError } from "../../domain/calibration/trainer-physics.js";
 import { calculateCalibration, summarizeQuickCheck } from "../../domain/calibration/calculation.js";
 import { CALIBRATION_SCHEMA_VERSION, createCalibrationProfile, validateCalibrationProfile } from "../../domain/calibration/schema.js";
 import { createId } from "../../domain/shared/id.js";
@@ -22,13 +23,11 @@ export class CalibrationService {
     return (await this.list()).find((profile) => profile.status === "complete") ?? null;
   }
 
-  async save({ id = null, name, mode, tableSetup, observations, physicsParameters = null }) {
+  async save({ id = null, name, mode, tableSetup, observations, physicsParameters = null, skippedTests = [] }) {
     const derived = physicsParameters ? null : calculateCalibration(observations);
-    const landed = physicsParameters ? observations.filter(entry => entry.outcome === "landed") : [];
+    const landed = physicsParameters ? fitObservations(observations).filter(entry => entry.result === "ok") : [];
     if (physicsParameters && landed.length < 3) throw new Error("Record at least three measured landings before saving");
-    const fit = physicsParameters ? landingError(physicsParameters, landed.map(entry => ({
-      ball: entry.ball, result: "ok", x: entry.actual.xCm, y: entry.actual.yCm,
-    })), CENTERED_SETUP) : null;
+    const fit = physicsParameters ? landingError(physicsParameters, landed, CENTERED_SETUP) : null;
     const previous = id ? await this.store.get("calibrations", id) : null;
     const timestamp = this.now();
     const profile = createCalibrationProfile({
@@ -37,13 +36,14 @@ export class CalibrationService {
       name: String(name || "Default calibration").trim().slice(0, 50) || "Default calibration",
       mode,
       status: "complete",
-      tableSetup: { standardTable: true, robotPosition: tableSetup.robotPosition, headOffset: Number(tableSetup.headOffset) || 0, ballNotes: String(tableSetup.ballNotes || "").trim().slice(0, 160) },
+      tableSetup: { standardTable: true, robotPosition: tableSetup.robotPosition, headOffset: Number(tableSetup.headOffset) || 0, ballNotes: String(tableSetup.ballNotes || "").trim().slice(0, 160), ...(typeof tableSetup.serves === "boolean" ? { serves: tableSetup.serves } : {}) },
       ...(derived ? { modelParameters: derived.modelParameters } : {
         physicsModel: { kind: "trainer-v1", parameters: clone(physicsParameters) },
       }),
       observations: clone(observations),
+      skippedTests: clone(skippedTests),
       scatterEstimate: derived?.scatterEstimate ?? null,
-      accuracy: derived?.accuracy ?? Math.round(fit.meanErrorCm),
+      accuracy: derived?.accuracy ?? Math.min(200, Math.round(fit.meanErrorCm)),
       quickCheck: null,
       createdAt: previous?.createdAt ?? timestamp,
       updatedAt: timestamp,
@@ -52,12 +52,37 @@ export class CalibrationService {
     return profile;
   }
 
-  async saveQuickCheck(id, observations) {
+  async saveQuickCheck(id, observations, { refine = false, skippedTests = [], expected } = {}) {
     const profile = await this.store.get("calibrations", id);
     if (!profile) throw new Error("Calibration profile was not found");
-    const updated = { ...profile, quickCheck: summarizeQuickCheck(observations), updatedAt: this.now() };
-    await this.#put(updated);
+    if (expected && JSON.stringify(profile) !== JSON.stringify(expected)) throw new Error("The active profile changed. Open Quick Check again.");
+    const updated = { ...profile, quickCheck: { ...summarizeQuickCheck(observations),
+      observations: clone(observations), skippedTests: clone(skippedTests), refined: refine }, updatedAt: this.now() };
+    if (refine) {
+      const start = profile.physicsModel?.parameters;
+      const earlier = fitObservations(profile.observations).filter(entry => entry.ball);
+      const fresh = fitObservations(observations);
+      if (!start || !fresh.some(entry => entry.result === "ok") || !earlier.some(entry => entry.result === "ok")) {
+        throw new Error("Refinement requires a physics profile and measured landings in the original calibration and a complete Quick Check batch.");
+      }
+      const shots = earlier.concat(fresh);
+      const fit = fitParams(shots, CENTERED_SETUP, start, 30, undefined, start);
+      const { previousCalibration, ...backup } = profile;
+      updated.previousCalibration = clone(backup);
+      updated.physicsModel = { ...profile.physicsModel, parameters: fit.params };
+      updated.observations = clone(profile.observations.concat(observations));
+      updated.accuracy = Math.min(200, Math.round(landingError(fit.params, shots, CENTERED_SETUP).meanErrorCm));
+    }
+    await this.#replaceCurrent(profile, updated);
     return updated;
+  }
+
+  async restorePrevious(id) {
+    const profile = await this.store.get("calibrations", id);
+    if (!profile?.previousCalibration) throw new Error("Previous calibration was not found");
+    const restored = { ...profile.previousCalibration, updatedAt: this.now() };
+    await this.#replaceCurrent(profile, restored);
+    return restored;
   }
 
   async export() {
@@ -69,7 +94,10 @@ export class CalibrationService {
     const profiles = clone(payload.calibrations);
     const ids = new Set();
     for (const profile of profiles) {
-      if (!profile.id || ids.has(profile.id)) profile.id = this.idFactory("calibration");
+      if (!profile.id || ids.has(profile.id)) {
+        profile.id = this.idFactory("calibration");
+        if (profile.previousCalibration) profile.previousCalibration.id = profile.id;
+      }
       ids.add(profile.id);
       const result = validateCalibrationProfile(profile);
       if (!result.valid) throw new Error(`Invalid calibration: ${result.issues[0]?.message ?? "validation failed"}`);
@@ -78,9 +106,24 @@ export class CalibrationService {
     return { imported: profiles.length, profiles };
   }
 
-  async #put(profile) {
+  async #replaceCurrent(previous, replacement) {
+    this.#validate(replacement);
+    await this.store.mutateCollections(["calibrations"], ({ calibrations }) => {
+      const index = calibrations.findIndex(profile => profile.id === previous.id);
+      if (index < 0 || JSON.stringify(calibrations[index]) !== JSON.stringify(previous)) {
+        throw new Error("The active profile changed. Open calibration again.");
+      }
+      calibrations[index] = replacement;
+    });
+  }
+
+  #validate(profile) {
     const result = validateCalibrationProfile(profile);
     if (!result.valid) throw new Error(result.issues[0]?.message ?? "Calibration validation failed");
+  }
+
+  async #put(profile) {
+    this.#validate(profile);
     await this.store.put("calibrations", profile);
   }
 }

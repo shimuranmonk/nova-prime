@@ -186,6 +186,7 @@ const SIGMA_LIMIT = 3;
 function residuals(p, shots, setup2, prior = PRIOR, dt = 4e-3) {
   const out = [];
   for (const sh of shots) {
+    const firstResidual = out.length;
     const r = simulate(sh.ball, p, setup2, dt);
     const nc = r.netClear !== null ? r.netClear * 100 : null;
     if (sh.result === "ok") {
@@ -203,7 +204,13 @@ function residuals(p, shots, setup2, prior = PRIOR, dt = 4e-3) {
       out.push(r.net ? (-nc + 3) / SIGMA_LIMIT : r.y !== undefined ? Math.max(0, r.y + 1) / SIGMA_LIMIT : 0);
     } else if (sh.result === "side") {
       out.push(r.ok ? Math.max(0, 76 - Math.abs(r.x)) / SIGMA_LIMIT : 0);
+    } else if (sh.result === "side-left" || sh.result === "side-right") {
+      const direction = sh.result === "side-left" ? -1 : 1;
+      out.push(r.net ? (-nc + 3) / SIGMA_LIMIT :
+        Number.isFinite(r.x) ? Math.max(0, 76.25 - direction * r.x) / SIGMA_LIMIT : 5);
     }
+    const scale = Math.sqrt(sh.weight ?? 1);
+    for (let i = firstResidual; i < out.length; i++) out[i] *= scale;
   }
   for (const k of PARAM_KEYS) out.push((p[k] - prior[k]) / PRIOR_SD[k]);
   return out;

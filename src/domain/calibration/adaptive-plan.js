@@ -2,6 +2,10 @@
 import { spinLimitForSpeed as maxSpin } from "../drills/schema.js";
 import { PRIOR, fullParams, simulate, fitParams, fitBest, objective } from "./trainer-physics.js";
 
+import { BATCH_SIZE, summarizeBatch } from "./manual-grid.js";
+
+const isSide = result => ["side", "side-left", "side-right"].includes(result);
+
 const KINDS = [
   {
     id: "top",
@@ -147,7 +151,7 @@ export class AdaptiveCalibrationPlan {
     this.dirty = false;
     this.quick = quick;
     if (quick) {
-      this.steps.push(...QUICK.map((x) => ({ ...x })));
+      this.steps.push(...QUICK.filter(step => serves || step.kind !== "serve").map(step => ({ ...step })));
       this.total = this.steps.length;
       this.index = -1;
       this.history = [];
@@ -340,7 +344,13 @@ export class AdaptiveCalibrationPlan {
     Object.assign(this, h);
     return this.pending;
   }
-  record(res) {
+  recordBatch(results) {
+    if (!this.pending || results.length !== BATCH_SIZE) throw new Error("A pending configuration requires three observations");
+    const summary = summarizeBatch(results);
+    this.record(summary, results);
+    return summary;
+  }
+  record(res, batch = null) {
     const pend = this.pending;
     if (!pend) return;
     (this.history || (this.history = [])).push(this.snapshot());
@@ -354,18 +364,23 @@ export class AdaptiveCalibrationPlan {
       shot.y = res.y;
       shot.second = res.second ?? null;
     }
-    if (res.result !== "unseen") {
-      this.shots.push(shot);
+    const measured = batch ? batch.filter(entry => entry.result !== "unseen").map(entry => ({
+      ...shot, ...entry, weight: 1 / batch.length,
+    })) : res.result !== "unseen" ? [shot] : [];
+    if (measured.length) {
+      this.shots.push(...measured);
       this.dirty = true;
     }
-    this.log.push({ ...shot, pred: pend.pred, label: pend.label });
+    this.log.push({ ...shot, pred: pend.pred, label: pend.label,
+      ...(batch ? { counts: res.counts, dispersionCm: res.dispersionCm } : {}),
+    });
     const landed = res.result === "ok";
     if (t.type === "align" || t.type === "loop") {
       if (landed || t.n >= 3) {
         t.done = true;
         return;
       }
-      if (res.result === "unseen" || res.result === "side") return;
+      if (res.result === "unseen" || isSide(res.result)) return;
       this.retry(t, res);
       return;
     }
@@ -389,7 +404,7 @@ export class AdaptiveCalibrationPlan {
       this.aimMiddle(t);
       return;
     }
-    if (res.result === "unseen" || res.result === "side") {
+    if (res.result === "unseen" || isSide(res.result)) {
       if (t.n >= LIMIT_MAX + 1) t.done = true;
       return;
     }
@@ -425,8 +440,9 @@ export class AdaptiveCalibrationPlan {
       if (t.h === h) t.done = true;
     }
   }
-  // repeat the pending ball (e.g. not seen)
+  // Advance past this objective without adding a fit sample.
   skipTask() {
+    if (this.pending) this.history.push(this.snapshot());
     this.pending = null;
     if (this.cur) this.cur.done = true;
     this.cur = null;
